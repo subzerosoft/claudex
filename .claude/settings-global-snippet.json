@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/rj/.codex/**)",
+      "Bash(codex exec *)",
+      "Bash(opencode run *)"
+    ]
+  }
+}
