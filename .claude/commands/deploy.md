@@ -7,21 +7,26 @@ Deploy this repo's Claude Code configuration to the live global `~/.claude` on t
 
 The mechanical work lives in `deploy.sh` at the repo root. It is scoped to **Claude Code only** —
 it deploys `CLAUDE.md`, every skill under `.claude/skills/` (except the deployer), and the
-`permissions.allow` entries from `.claude/settings-global-snippet.json`. It backs up any replaced
-file under `~/.claude/backups/deploy-<timestamp>/` before writing, and it is idempotent.
+`permissions.allow` entries from `.claude/settings-global-snippet.json`. It refuses to write
+through a symlink or wrong-typed target, writes atomically, backs up replaced files under
+`~/.claude/backups/deploy-<timestamp>/`, and re-verifies after applying. It is idempotent.
 
-Arguments: `$ARGUMENTS`
+Run the script, passing the slash-command argument through **verbatim** — do not interpret it
+yourself. The script validates its own argument: empty means apply, `check` (or `--check`) means
+dry run, and anything else exits non-zero without writing.
 
-Steps:
+```bash
+bash "$CLAUDE_PROJECT_DIR/deploy.sh" $ARGUMENTS
+```
 
-1. If `$ARGUMENTS` contains `check`, run a dry run and stop after reporting:
-   `bash deploy.sh --check`
-2. Otherwise, run the deploy: `bash deploy.sh`
-3. Read the script's output and report back concisely: which of CLAUDE.md / skills / permissions
-   actually changed, and the backup directory path if one was created. If nothing changed, say the
-   global config was already in sync.
-4. If the script exits non-zero, surface the error verbatim and do not claim success.
+If `$CLAUDE_PROJECT_DIR` is unset, run `bash deploy.sh $ARGUMENTS` from the repo root instead.
 
-Do not edit `~/.claude/settings.json` by hand — the script merges only the missing permission
-entries and leaves every other key untouched. If you think something beyond the three deployed
-artifacts needs to change globally, stop and ask first.
+Then report back concisely: which of CLAUDE.md / skills / permissions actually changed, and the
+backup directory path if one was created. If the script exits non-zero, surface its error verbatim
+and do **not** claim success — in particular, if it refused because of a symlinked or wrong-typed
+target in `~/.claude`, relay that so the user can fix it. If nothing changed, say the global config
+was already in sync.
+
+Do not edit `~/.claude/settings.json` by hand and do not work around a refusal by copying files
+yourself — the script's guards exist to prevent clobbering data outside the three intended targets.
+If something beyond those three artifacts needs to change globally, stop and ask first.
