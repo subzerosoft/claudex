@@ -1,13 +1,13 @@
 ---
 name: codex-review
-description: Ask Codex CLI (gpt-5.6-sol) for an independent code review of uncommitted changes, a branch diff, a commit, or a specific implementation. This is how gpt-5.6-sol is invoked for review work. Use when the user asks Claude to have Codex or gpt-5.6-sol review work, when the model-selection rubric calls for a gpt-5.6-sol review perspective, or when Codex should audit a diff, find bugs or regressions, or compare Claude's implementation against requirements. For a review by Claude itself, use the normal review process instead.
+description: Ask Codex CLI (gpt-5.6-sol) for an adversarial, independent code review of uncommitted changes, a branch diff, a commit, or a specific implementation. This is how gpt-5.6-sol is invoked for review work, and it is the DEFAULT route for the adversarial pass over any non-trivial change — use proactively once an implementation exists, not only when the user asks. Also use when the user asks Claude to have Codex or gpt-5.6-sol review work, audit a diff, find bugs or regressions, or compare an implementation against requirements. Claude still owns the verdict; this supplies the challenger perspective, not the decision.
 ---
 
 # Codex Review
 
-Use Codex as an independent reviewer when the user wants a second-pass review or when a change is broad enough that another agent's perspective is useful.
+Use Codex as the adversarial reviewer once an implementation exists. Sol reviews from outside the context that produced the change, which is the point: the model that wrote the code is never its only reviewer. Send it in to find what is wrong, not to summarize what changed.
 
-Prefer Claude's normal review process for small local checks. Do not delegate review just to avoid reading the code yourself. Treat Codex's output as evidence, not authority.
+Prefer Claude's normal review process for small local checks. Do not delegate review just to avoid reading the code yourself, and do not let sol's verdict stand on its own — Claude (fable, or opus-5 as fallback) verifies the findings and owns the outcome. Treat Codex's output as evidence, not authority.
 
 ## Workflow
 
@@ -37,10 +37,11 @@ Always pass `-c model_reasoning_effort=...`. Default to `"high"`, but pick a dif
 
 ## Review Prompt
 
-Ask Codex to use a code-review stance:
+Ask Codex for an adversarial stance:
 
 ```text
-Review these changes for bugs, regressions, missing tests, security issues, and requirement mismatches.
+Review these changes adversarially. Assume something is wrong and find it: bugs, regressions,
+missing tests, security issues, and requirement mismatches. Do not summarize what changed.
 
 Prioritize findings over summary. For each finding include:
 - severity

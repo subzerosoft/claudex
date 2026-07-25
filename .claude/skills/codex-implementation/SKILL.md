@@ -1,13 +1,13 @@
 ---
 name: codex-implementation
-description: Ask Codex CLI (gpt-5.6-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how gpt-5.6-sol is invoked for implementation work, and it is the DEFAULT route for non-trivial implementation and test-writing — use proactively per the model-routing rubric, not only when the user asks. Claude (fable) edits directly only when delegation overhead would exceed the task. Also use when the user explicitly asks to delegate to Codex or gpt-5.6-sol.
+description: Ask Codex CLI (gpt-5.6-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how gpt-5.6-sol is invoked for implementation work. Implementation defaults to an opus-5 subagent, so use this skill when the user explicitly asks to delegate to Codex or gpt-5.6-sol, when Claude usage limits push implementation to sol, or when the change needs machine-level access outside the repo that sol is already authorized for.
 ---
 
 # Codex Implementation
 
-Use Codex as the default implementation agent for bounded code changes, including writing and running tests. The role split: Claude (fable) specifies, plans, orchestrates, and reviews; sol implements and tests. Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
+Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split holds either way: Claude (fable) specifies, plans, orchestrates, and reviews; the worker implements and tests. Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
 
-Delegate non-trivial implementation here by default; implement directly only when the change is small enough that delegation overhead would exceed the task. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
+Implementation normally goes to an opus-5 subagent. Route it here instead when the user asks for Codex by name, when fable and opus are limited out, or when the work needs the machine-level access sol already has standing permission for. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
 
 ## Workflow
 
