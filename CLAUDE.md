@@ -14,7 +14,7 @@ Taste: Covers judgement around UI/UX, code quality, API design, etc.
 
 | model       | cost | intelligence | taste |
 | ----------- | ---- | ------------ | ----- |
-| kimi-k3     | 9    | 6            | 7     |
+| glm-5.2     | 9    | 5            | 7     |
 | opus-5      | 5    | 8            | 8     |
 | gpt-5.6-sol | 7    | 7            | 6     |
 | fable-5     | 2    | 9            | 9     |
@@ -27,13 +27,13 @@ How to apply:
 - Cost is a tie-breaker only; when axes conflict for anything that ships, intelligence > taste > cost.
 - Implementation and testing (clear-spec implementation, writing/running tests, migrations):
   **opus-5**, spawned as a subagent — see Mechanics below. Bulk mechanical churn with a trivial
-  spec (sweeping renames, generated-code updates, data crunching) can drop to kimi-k3.
+  spec (sweeping renames, generated-code updates, data crunching) can drop to glm-5.2.
 - Fallback chains when usage limits are hit — drop to the next entry rather than blocking, and say
   which model actually did the work:
   - Lead, orchestration, review verdict: fable-5 → opus-5 → gpt-5.6-sol. **I switch this myself** —
     it is the main-loop model, and Claude has no way to change the model it is running on. This
     chain is a note to me, not an instruction Claude can execute.
-  - Implementation and testing: opus-5 → gpt-5.6-sol → kimi-k3. **Claude walks this one on its
+  - Implementation and testing: opus-5 → gpt-5.6-sol → glm-5.2. **Claude walks this one on its
     own** — these are delegation targets, so when a worker comes back limited out, drop to the next
     entry without asking and name the model that actually did the work.
   Nothing reroutes the main loop automatically: `fallbackModel` fires on overload and never on
@@ -57,14 +57,14 @@ How to apply:
   Sol's report is evidence, not authority — and the model that wrote the code is never its only
   reviewer.
 - Never use Haiku, and never use Sonnet for real work — Sonnet's only sanctioned role is the thin,
-  low-effort wrapper that launches the CLI-only models (gpt-5.6-sol/kimi-k3); see Mechanics below.
+  low-effort wrapper that launches the CLI-only models (gpt-5.6-sol/glm-5.2); see Mechanics below.
 - Mechanics:
   - Claude models (fable-5, opus-5) run via the Agent/Workflow `model` parameter. Implementation
     fans out to `model: 'opus'` subagents: fable stays in the main loop holding the spec and the
     verdict while opus-5 does the hands-on editing and test-running. Use `isolation: 'worktree'`
     when several opus implementers run in parallel. Fable edits files directly only when delegation
     overhead would exceed the task. Never select sonnet-5 or haiku to do work; sonnet-5 at
-    `effort: 'low'` is allowed solely as the thin wrapper that launches gpt-5.6-sol/kimi-k3 (below).
+    `effort: 'low'` is allowed solely as the thin wrapper that launches gpt-5.6-sol/glm-5.2 (below).
   - gpt-5.6-sol is only reachable through the Codex CLI — `codex exec` / `codex review` (my
     ~/.codex/config.toml defaults to gpt-5.6-sol). Shell out to it; it is not a selectable subagent model.
     Always pass `-c model_reasoning_effort=...` explicitly — `"high"` is the default for Claude-initiated
@@ -72,11 +72,11 @@ How to apply:
     not a mandate: Claude has standing permission to pick a different level when the task warrants it.
     The ladder is low/medium/high/xhigh/max/ultra — e.g. medium for trivial mechanical edits, xhigh/max
     for the hardest reviews or diagnoses.
-  - kimi-k3 runs via Ollama and is driven agentically through the opencode CLI:
-    `opencode run -m ollama/kimi-k3:cloud "<prompt>"` (provider set in ~/.config/opencode/opencode.jsonc,
+  - glm-5.2 runs via Ollama and is driven agentically through the opencode CLI:
+    `opencode run -m ollama/glm-5.2:cloud "<prompt>"` (provider set in ~/.config/opencode/opencode.jsonc,
     pointing at the local Ollama endpoint http://localhost:11434/v1). Shell out to it like gpt-5.6-sol — it
     is not a selectable Claude subagent model. opencode gives it a real tool loop (edits, commands);
-    for a one-off raw completion, `ollama run kimi-k3:cloud "<prompt>"` also works but has no agentic loop.
+    for a one-off raw completion, `ollama run glm-5.2:cloud "<prompt>"` also works but has no agentic loop.
 
 Using gpt-5.6-sol inside workflows and subagents (the `model` parameter only takes Claude models, so use
 a wrapper):
@@ -97,13 +97,13 @@ a wrapper):
 - Workflow token budgets only count Claude tokens; codex work is free and invisible to
   `budget.spent()`.
 
-Using kimi-k3 inside workflows and subagents: same wrapper pattern as gpt-5.6-sol above — the `model`
+Using glm-5.2 inside workflows and subagents: same wrapper pattern as gpt-5.6-sol above — the `model`
 parameter won't take it either. The differences:
 
-- The wrapper runs `opencode run -m ollama/kimi-k3:cloud "<prompt>"` via Bash instead of `codex exec`
-  (opencode gives kimi-k3 a real agentic tool loop; provider set in ~/.config/opencode/opencode.jsonc).
-- Label these agents with a `kimi-k3:` prefix, e.g. `{label: 'kimi-k3:review-auth'}`.
-- Everything else matches gpt-5.6-sol: mind Bash's 10-minute timeout (kimi-k3:cloud can be slow — pass an
+- The wrapper runs `opencode run -m ollama/glm-5.2:cloud "<prompt>"` via Bash instead of `codex exec`
+  (opencode gives glm-5.2 a real agentic tool loop; provider set in ~/.config/opencode/opencode.jsonc).
+- Label these agents with a `glm-5.2:` prefix, e.g. `{label: 'glm-5.2:review-auth'}`.
+- Everything else matches gpt-5.6-sol: mind Bash's 10-minute timeout (glm-5.2:cloud can be slow — pass an
   explicit timeout or background-and-poll), use `isolation: 'worktree'` for parallel implementers, and
   opencode work is free and invisible to `budget.spent()`.
 
@@ -124,7 +124,7 @@ verdict, and steers opus-5 and gpt-5.6-sol — through workflows, subagents, or 
   writing and running tests, mechanical edits, migrations, first-pass bug-finding. This applies in
   ordinary interactive sessions too, not just workflows: non-trivial implementation defaults to an
   opus-5 subagent, with fable editing directly only when delegation overhead would exceed the task.
-  High-volume churn against a trivial spec can drop to **kimi-k3** (via `opencode run`).
+  High-volume churn against a trivial spec can drop to **glm-5.2** (via `opencode run`).
 - **Computer use — testing an app or UI, browser automation, simulators, screenshots**:
   **gpt-5.6-sol** (the codex-computer-use pattern), in preference to fable or opus driving it. Sol
   handles the runtime interaction and reports back; fable judges the evidence.
