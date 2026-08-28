@@ -23,14 +23,17 @@ ARTIFACT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/codex-review.XXXXXX")"
 REPORT="$ARTIFACT_DIR/report.md"
 PROMPT="$ARTIFACT_DIR/prompt.md"
 
+# Run from the repo root (`codex review` has no -C flag; a leading `codex -C ...` also falls outside
+# the `Bash(codex review *)` allowlist and triggers a permission prompt).
+
 # Review staged, unstaged, and untracked changes.
-codex -C "$PWD" review -c model_reasoning_effort="high" --uncommitted - < "$PROMPT" > "$REPORT"
+codex review -c model_reasoning_effort="high" --uncommitted - < "$PROMPT" > "$REPORT"
 
 # Review current branch against a base branch.
-codex -C "$PWD" review -c model_reasoning_effort="high" --base main - < "$PROMPT" > "$REPORT"
+codex review -c model_reasoning_effort="high" --base main - < "$PROMPT" > "$REPORT"
 
 # Review a single commit.
-codex -C "$PWD" review -c model_reasoning_effort="high" --commit <sha> - < "$PROMPT" > "$REPORT"
+codex review -c model_reasoning_effort="high" --commit <sha> - < "$PROMPT" > "$REPORT"
 ```
 
 Always pass `-c model_reasoning_effort=...`. Default to `"high"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. xhigh/max for broad or high-stakes diffs.
