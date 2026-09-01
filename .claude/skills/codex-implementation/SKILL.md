@@ -1,13 +1,13 @@
 ---
 name: codex-implementation
-description: Ask Codex CLI (gpt-5.6-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how gpt-5.6-sol is invoked for implementation work. Implementation defaults to an opus-5 subagent, so use this skill when the user explicitly asks to delegate to Codex or gpt-5.6-sol, when Claude usage limits push implementation to sol, or when the change needs machine-level access outside the repo that sol is already authorized for.
+description: Ask Codex CLI (gpt-5.6-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how gpt-5.6-sol is invoked for implementation work. Implementation defaults to an opus subagent, so use this skill when the user explicitly asks to delegate to Codex or gpt-5.6-sol, when Claude usage limits push implementation to sol, or when the change needs machine-level access outside the repo that sol is already authorized for.
 ---
 
 # Codex Implementation
 
 Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split holds either way: Claude (fable) specifies, plans, orchestrates, and reviews; the worker implements and tests. Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
 
-Implementation normally goes to an opus-5 subagent. Route it here instead when the user asks for Codex by name, when fable and opus are limited out, or when the work needs the machine-level access sol already has standing permission for. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
+Implementation normally goes to an opus subagent. Route it here instead when the user asks for Codex by name, when opus is limited out (the implementation fallback chain in CLAUDE.md: opus → gpt-5.6-sol → glm-5.3), or when the work needs the machine-level access sol already has standing permission for. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
 
 ## Workflow
 
