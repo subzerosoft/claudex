@@ -1,13 +1,13 @@
 ---
 name: codex-review
-description: Ask Codex CLI (gpt-5.6-sol) for an adversarial, independent code review of uncommitted changes, a branch diff, a commit, or a specific implementation. This is how gpt-5.6-sol is invoked for review work, and it is the DEFAULT route for the adversarial pass over any non-trivial change — use proactively once an implementation exists, not only when the user asks. Also use when the user asks Claude to have Codex or gpt-5.6-sol review work, audit a diff, find bugs or regressions, or compare an implementation against requirements. Claude still owns the verdict; this supplies the challenger perspective, not the decision.
+description: Ask Codex CLI (gpt-6-astra) for an adversarial, independent code review of uncommitted changes, a branch diff, a commit, or a specific implementation. This is how gpt-6-astra is invoked for review work, and it is the DEFAULT route for the adversarial pass over any non-trivial change that astra did NOT write — work implemented by opus, glm-5.3, or Claude editing directly — use it proactively once such an implementation exists, not only when the user asks. Do not use it on changes astra itself wrote (a codex exec run produced the diff) — the Claude lead reviews those. Authorship is decided by which model actually made the edits, not by which skill was invoked, so an opus fallback inside codex-implementation still comes here. Also use when the user asks Claude to have Codex or gpt-6-astra review work, audit a diff, find bugs or regressions, or compare an implementation against requirements. Claude still owns the verdict; this supplies the challenger perspective, not the decision.
 ---
 
 # Codex Review
 
-Use Codex as the adversarial reviewer once an implementation exists. Sol reviews from outside the context that produced the change, which is the point: the model that wrote the code is never its only reviewer. Send it in to find what is wrong, not to summarize what changed.
+Use Codex as the adversarial reviewer once an implementation exists that astra did not write. Astra reviews from outside the context that produced the change, which is the point: the model that wrote the code is never its only reviewer. The same rule excludes changes astra itself wrote — when a `codex exec` run produced the diff, the Claude lead (fable, or opus when it is the lead) reviews it in the main loop instead of sending it back here. Judge authorship by which model actually made the edits, not by which skill was invoked: an opus fallback inside codex-implementation is opus's work and belongs here, and a mixed diff is partitioned by author — name the non-astra files or hunks as the scope on the prompt's first line. Send astra in to find what is wrong, not to summarize what changed.
 
-Prefer Claude's normal review process for small local checks. Do not delegate review just to avoid reading the code yourself, and do not let sol's verdict stand on its own — Claude (fable, or opus as fallback) verifies the findings and owns the outcome. Treat Codex's output as evidence, not authority.
+Prefer Claude's normal review process for small local checks. Do not delegate review just to avoid reading the code yourself, and do not let astra's verdict stand on its own — Claude (fable, or opus as fallback) verifies the findings and owns the outcome. Treat Codex's output as evidence, not authority.
 
 ## Workflow
 
@@ -68,4 +68,4 @@ Before relaying a Codex finding, inspect the cited code or diff enough to decide
 
 If Codex finds nothing, say that clearly and mention what review target it inspected.
 
-If `codex` is not installed or the command fails, report the error and offer to review the changes directly instead.
+If `codex` is not installed or the command fails, report the error and review the changes directly instead, saying that no independent pass ran.
