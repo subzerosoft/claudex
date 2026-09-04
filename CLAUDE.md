@@ -15,16 +15,13 @@ Taste: Covers judgement around UI/UX, code quality, API design, etc.
 | ----------- | ---- | ------------ | ----- |
 | glm-5.3     | 8    | 5            | 6     |
 | opus        | 5    | 6            | 8     |
-| gpt-5.6-sol | 7    | 7            | 6     |
 | fable       | 3    | 8            | 9     |
 | gpt-6-astra | 2    | 9            | 7     |
 
 fable and opus are Claude Code model aliases and always resolve to the newest model in that tier
 (as of 2026-09: claude-fable-5-1 and claude-opus-5) — the rows above rate those two. sonnet is the
 third alias (claude-sonnet-5), deliberately unranked: plumbing only, see below. gpt-6-astra is the
-literal codex model name and the only codex model this doctrine routes to; gpt-5.6-sol is its
-predecessor, kept in the table for comparison and used only when I ask for it by name. glm-5.3 is
-shorthand for opencode's `ollama/glm-5.3:cloud`.
+literal codex model name; glm-5.3 is shorthand for opencode's `ollama/glm-5.3:cloud`.
 
 How to apply:
 
@@ -37,8 +34,8 @@ How to apply:
   mechanical churn with a trivial spec (sweeping renames, generated-code updates, data crunching)
   can drop to glm-5.3.
 - Computer use (testing an app or UI, browser automation, simulators, screenshots):
-  **gpt-6-astra**, via `codex exec` (the codex-computer-use skill). Astra is stronger at this than
-  sol was, and it stays preferred over fable or opus driving the browser or simulator themselves.
+  **gpt-6-astra**, via `codex exec` (the codex-computer-use skill), in preference to fable or opus
+  driving the browser or simulator themselves.
 - Fallback chains when usage limits are hit — drop to the next entry rather than blocking, and say
   which model actually did the work:
   - Lead, orchestration, review verdict: fable → opus → gpt-6-astra. **I switch this myself** —
