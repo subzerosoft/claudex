@@ -70,6 +70,15 @@ How to apply:
     the raw diff, and does not paste private content into the worker prompt. It writes the task in the
     abstract and gets back a sanitised report — what changed and why, test results, open questions —
     with no file contents, secrets or personal data quoted.
+  - Mechanics that make that true: `opencode run`'s stdout echoes the worker's tool calls, including
+    the contents of files it writes and diff previews, so raw stdout is never sanitised. Redirect it
+    to a log file and never read it, not even a preview. Tell the worker to write its final report
+    to a named file outside the repo; the lead reads only that file, through a regex scrubber for
+    emails and phone numbers first (belt and braces — it cannot catch names, so the worker's
+    discipline is the real boundary). Verify by names and counts only: `git status --short`, `ls`,
+    `wc -l`, and the summary lines of the test run (`grep -E '^(Ran |OK|FAILED)'`), never file
+    contents. Tested 2026-09-13: dappy's report was clean, but its raw stdout carried eight data
+    rows from a file diff, and a 12-character peek at those lines was enough to leak names.
   - Implementation: dappy for anything needing judgement, nova/quentin for mechanical work. Escalation
     stops at dappy: the standing "rerun with a smarter model" permission does not apply, because every
     smarter model is Private N. If dappy can't do it, split the task smaller or ask me — never promote
@@ -209,7 +218,8 @@ gpt-6-astra above — the `model` parameter won't take them either. The differen
 - Label these agents with the alias as prefix, e.g. `{label: 'glm-5.3:review-auth'}` or
   `{label: 'dappy:implement-export'}`.
 - In the private lane the wrapper is Anthropic-hosted like the lead, so it gets the abstract task and
-  returns the sanitised report — it never reads the private files or the diff itself.
+  returns the sanitised report — it never reads the private files or the diff itself, and it relays
+  the worker's report *file*, never the raw `opencode run` stdout (same rule as the lead above).
 - Local models are Multitask N: never fan out two agents onto the same alias; `parallel()` only across
   different hosts.
 - Everything else matches gpt-6-astra: mind Bash's 10-minute timeout (glm-5.3:cloud and the local
