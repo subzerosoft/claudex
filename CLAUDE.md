@@ -6,22 +6,46 @@ models in the main loop, in subagents (`Agent`/`Task`), and in workflows.
 
 ## Picking the right models for workflows and subagents
 
-Rankings, higher = better.
+Rankings, higher = better. Y = Yes, N = No.
 Cost: Reflects what I actually pay to use the models.
 Intelligence: How hard a problem you can hand the model unsupervised.
 Taste: Covers judgement around UI/UX, code quality, API design, etc.
+Private: Used for processing personal, private or potentially sensitive information. 
+Multitask: Is capable of running multiple threads/agents/tasks simultaneously. Otherwise, wait for allocated task to finish before submitting another.
 
-| model       | cost | intelligence | taste |
-| ----------- | ---- | ------------ | ----- |
-| glm-5.3     | 8    | 5            | 6     |
-| opus        | 5    | 6            | 8     |
-| fable       | 3    | 8            | 9     |
-| gpt-6-astra | 2    | 9            | 7     |
+| model       | cost | intelligence | taste | private | multitask |
+| ----------- | ---- | ------------ | ----- | ------- | --------- |
+| nova        | 9    | 3            | 4     | Y       | N         |
+| quentin     | 9    | 3            | 4     | Y       | N         |
+| dappy       | 9    | 4            | 5     | Y       | N         |
+| glm-5.3     | 8    | 5            | 6     | N       | Y         |
+| opus        | 5    | 6            | 8     | N       | Y         |
+| fable       | 3    | 8            | 9     | N       | Y         |
+| gpt-6-astra | 2    | 9            | 7     | N       | Y         |
 
 fable and opus are Claude Code model aliases and always resolve to the newest model in that tier
 (as of 2026-09: claude-fable-5-1 and claude-opus-5) — the rows above rate those two. sonnet is the
 third alias (claude-sonnet-5), deliberately unranked: plumbing only, see below. gpt-6-astra is the
-literal codex model name; glm-5.3 is shorthand for opencode's `ollama/glm-5.3:cloud`.
+literal codex model name; glm-5.3 is shorthand for opencode's `ollama/glm-5.3:cloud` — and despite
+the local Ollama daemon in the path, `:cloud` means the inference runs on ollama.com, which is why
+glm-5.3 is Private N.
+
+nova, quentin and dappy are aliases for models hosted on my LAN, reached through opencode exactly
+like glm-5.3. The alias is the routing name used in this doc; the opencode provider id is the machine
+name (kept distinct because `nova` collides with a built-in registry provider and would inherit
+phantom models):
+
+| alias   | opencode model id                     | host                        | serving                                  |
+| ------- | ------------------------------------- | --------------------------- | ---------------------------------------- |
+| nova    | `spark1/qwen3.8-27b`                  | spark1 · 192.168.1.44:8000  | vLLM, 262k context                       |
+| quentin | `spark2/qwen3.8-27b`                  | spark2 · 192.168.1.113:8000 | vLLM, 262k context, DFlash2 k=7 (faster) |
+| dappy   | `studio/Qwen/Qwen3.8-Flash-Next-Q8_0` | studio · 192.168.1.178:8080 | llama.cpp, 64k context as launched       |
+
+nova and quentin are the same model on twin machines; quentin has speculative decoding and is the
+faster of the two — pick whichever is idle (one job per host, see Multitask). dappy is the bigger
+model: the private lane's implementer of choice, its reviewer, and its escalation ceiling. All three
+are Private Y, which constrains what the *lead* may see, not just where inference runs — see the
+private lane below.
 
 How to apply:
 
@@ -36,6 +60,30 @@ How to apply:
 - Computer use (testing an app or UI, browser automation, simulators, screenshots):
   **gpt-6-astra**, via `codex exec` (the codex-computer-use skill), in preference to fable or opus
   driving the browser or simulator themselves.
+- Private lane — anything personal, private or potentially sensitive: only Private Y models may
+  touch the material (nova, quentin, dappy). Triggers: I say the task is private; the project's CLAUDE.md
+  carries a `privacy: local-only` line; or Claude recognises mid-task that it is looking at personal
+  data, credentials, health, financial or legal material — then stop reading, switch lanes, and say so.
+  In the lane:
+  - The lead (fable/opus) and any sonnet wrapper run on Anthropic's servers, so raw private material
+    must never enter the Claude conversation: the lead does not open the private files, does not read
+    the raw diff, and does not paste private content into the worker prompt. It writes the task in the
+    abstract and gets back a sanitised report — what changed and why, test results, open questions —
+    with no file contents, secrets or personal data quoted.
+  - Implementation: dappy for anything needing judgement, nova/quentin for mechanical work. Escalation
+    stops at dappy: the standing "rerun with a smarter model" permission does not apply, because every
+    smarter model is Private N. If dappy can't do it, split the task smaller or ask me — never promote
+    it out of the lane.
+  - Review: local cross-review, keeping the no-self-review rule inside the lane — dappy reviews what
+    nova/quentin wrote, nova or quentin reviews what dappy wrote, prompted to attack not summarise.
+    The lead gets the reviewer's sanitised findings and still owns the verdict, on that evidence. If I
+    want to see the diff myself, I review it; the lead never does.
+  - Computer use: none of the local models are set up for it, so there is no private computer-use
+    option — ask me rather than routing to astra or opus.
+  - What this buys, honestly: the worker's context (files it reads, its reasoning, the inference)
+    stays on the LAN; the task description and the sanitised report still pass through Anthropic. If
+    even that is too much for a given project, don't open Claude Code on it — run opencode against
+    dappy directly.
 - Fallback chains when usage limits are hit — drop to the next entry rather than blocking, and say
   which model actually did the work:
   - Lead, orchestration, review verdict: fable → opus → gpt-6-astra. **I switch this myself** —
@@ -46,6 +94,8 @@ How to apply:
     entry without asking and name the model that actually did the work.
   - Computer use: gpt-6-astra → opus (a subagent driving the browser or simulator itself). glm-5.3
     is not a computer-use option, so the chain ends there.
+  - Private lane implementation: dappy → nova/quentin → me. Never a Private N model, whatever the
+    limit situation is.
   Nothing reroutes the main loop automatically: `fallbackModel` fires on overload and never on
   rate-limit or usage-limit errors, and the only automatic model changes Claude Code makes are the
   `opusplan` plan/execute split and the safety-classifier fallback. A model-specific limit ("You've
@@ -77,9 +127,12 @@ How to apply:
     afterwards) → partition by author: name the non-astra files or hunks as the `codex review`
     scope and review astra's own parts yourself. If they can't be separated, review the whole
     diff yourself and say so.
+  - private-lane work (nova/quentin/dappy wrote it) → a *different* local model reviews it (see the
+    private lane above); neither the lead nor astra sees the diff.
   Plans and specs come from the lead, so when one warrants an adversarial pass, astra is the reviewer.
 - Never use Haiku, and never use Sonnet for real work — Sonnet's only sanctioned role is the thin,
-  low-effort wrapper that launches the CLI-only models (gpt-6-astra/glm-5.3); see Mechanics below.
+  low-effort wrapper that launches the CLI-only models (gpt-6-astra/glm-5.3/nova/quentin/dappy); see
+  Mechanics below.
 - Mechanics:
   - Claude models (fable, opus) run via the Agent/Workflow `model` parameter. fable stays in the
     main loop holding the spec and the verdict. opus is the Claude-side implementer — `model: 'opus'`
@@ -87,7 +140,7 @@ How to apply:
     not installed). Use `isolation: 'worktree'` when several implementers run in parallel. Fable
     edits files directly only when delegation overhead would exceed the task. Never select sonnet or
     haiku to do work; sonnet at `effort: 'low'` is allowed solely as the thin wrapper that launches
-    gpt-6-astra/glm-5.3 (below).
+    gpt-6-astra/glm-5.3/the local models (below).
   - gpt-6-astra is only reachable through the Codex CLI — `codex exec` / `codex review` (my
     ~/.codex/config.toml defaults to gpt-6-astra). Shell out to it; it is not a selectable subagent
     model. From the main loop, fable calls `codex exec` / `codex review` directly via Bash (the
@@ -99,11 +152,31 @@ How to apply:
     pick a different level when the task warrants it. The ladder is low/medium/high/xhigh/max/ultra
     — e.g. medium for trivial mechanical edits, xhigh/max for the hardest reviews or diagnoses.
   - glm-5.3 runs via Ollama and is driven agentically through the opencode CLI:
-    `opencode run -m ollama/glm-5.3:cloud "<prompt>"` (provider set in ~/.config/opencode/opencode.jsonc,
-    pointing at the local Ollama endpoint http://localhost:11434/v1). Shell out to it like gpt-6-astra — it
-    is not a selectable Claude subagent model. opencode gives it a real tool loop (edits, commands);
-    for a one-off raw completion, `ollama run glm-5.3:cloud "<prompt>"` also works but has no agentic loop
+    `opencode run --auto -m ollama/glm-5.3:cloud "<prompt>" < /dev/null` (provider set in
+    ~/.config/opencode/opencode.jsonc, pointing at the local Ollama daemon http://localhost:11434/v1,
+    which relays `:cloud` models to ollama.com). Shell out to it like gpt-6-astra — it is not a
+    selectable Claude subagent model. opencode gives it a real tool loop (edits, commands); for a
+    one-off raw completion, `ollama run glm-5.3:cloud "<prompt>"` also works but has no agentic loop
     (and is not on the permission allowlist, so it prompts).
+  - nova, quentin and dappy use the same CLI with the model ids from the alias table:
+    `opencode run --auto -m spark2/qwen3.8-27b "<prompt>" < /dev/null` (likewise `spark1/qwen3.8-27b`
+    and `studio/Qwen/Qwen3.8-Flash-Next-Q8_0`). Providers, hosts and context limits live in
+    ~/.config/opencode/opencode.jsonc, where `share` is disabled so opencode never uploads a session.
+  - Two parts of every `opencode run` shape are load-bearing, for glm-5.3 and the local models alike:
+    - `< /dev/null`: `opencode run` reads stdin to EOF whenever stdin is not a terminal, and the Bash
+      tool hands it a socket that may never close, so without the redirect the run hangs *before it
+      ever contacts the model* (idle process, idle server, nothing in opencode's log after `init`).
+      This bit roughly every other run until it was found — never omit it.
+    - `--auto`: auto-approves tool permissions; a headless run otherwise blocks forever on the first
+      permission prompt.
+    Cap every run with an explicit timeout or background-and-poll: local prompt processing is slow
+    (dappy takes ~35 s to answer one word, because the 177B model chews through opencode's system
+    prompt first; the sparks take 7–25 s). If a run hits the cap, kill it and retry once before
+    concluding the host is down; `curl http://<host>/v1/models` tells you whether the server is up.
+  - Multitask N (the local models): one in-flight job per alias — never queue a second prompt on a
+    host until the first returns. Parallelism is across hosts only (nova, quentin and dappy can each
+    hold one job at once); in workflows use `pipeline`/sequential steps per alias, and
+    `isolation: 'worktree'` when two hosts edit the same repo.
 
 Using gpt-6-astra inside workflows and subagents (the `model` parameter only takes Claude models, so
 use a wrapper; from the main loop, call `codex exec` / `codex review` directly instead):
@@ -127,15 +200,21 @@ use a wrapper; from the main loop, call `codex exec` / `codex review` directly i
 - Workflow token budgets only count Claude tokens; codex work is free and invisible to
   `budget.spent()`.
 
-Using glm-5.3 inside workflows and subagents: same wrapper pattern as gpt-6-astra above — the `model`
-parameter won't take it either. The differences:
+Using glm-5.3, nova, quentin or dappy inside workflows and subagents: same wrapper pattern as
+gpt-6-astra above — the `model` parameter won't take them either. The differences:
 
-- The wrapper runs `opencode run -m ollama/glm-5.3:cloud "<prompt>"` via Bash instead of `codex exec`
-  (opencode gives glm-5.3 a real agentic tool loop; provider set in ~/.config/opencode/opencode.jsonc).
-- Label these agents with a `glm-5.3:` prefix, e.g. `{label: 'glm-5.3:review-auth'}`.
-- Everything else matches gpt-6-astra: mind Bash's 10-minute timeout (glm-5.3:cloud can be slow — pass an
-  explicit timeout or background-and-poll), use `isolation: 'worktree'` for parallel implementers, and
-  opencode work is free and invisible to `budget.spent()`.
+- The wrapper runs `opencode run --auto -m <model id> "<prompt>" < /dev/null` via Bash instead of
+  `codex exec` (opencode gives the worker a real agentic tool loop; providers set in
+  ~/.config/opencode/opencode.jsonc; the `< /dev/null` and `--auto` rules above apply verbatim).
+- Label these agents with the alias as prefix, e.g. `{label: 'glm-5.3:review-auth'}` or
+  `{label: 'dappy:implement-export'}`.
+- In the private lane the wrapper is Anthropic-hosted like the lead, so it gets the abstract task and
+  returns the sanitised report — it never reads the private files or the diff itself.
+- Local models are Multitask N: never fan out two agents onto the same alias; `parallel()` only across
+  different hosts.
+- Everything else matches gpt-6-astra: mind Bash's 10-minute timeout (glm-5.3:cloud and the local
+  hosts can be slow — pass an explicit timeout or background-and-poll), use `isolation: 'worktree'`
+  for parallel implementers, and opencode work is free and invisible to `budget.spent()`.
 
 ## Operating model — fable steers, the workers execute
 
@@ -161,6 +240,11 @@ the main loop, subagents, or workflows. Split the work by cognitive role, not ju
 - **Computer use — testing an app or UI, browser automation, simulators, screenshots**:
   **gpt-6-astra** (the codex-computer-use pattern), in preference to fable or opus driving it. Astra
   handles the runtime interaction and reports back; fable judges the evidence.
+- **Private lane — personal, private or potentially sensitive material**: only nova, quentin and
+  dappy touch it (implementation on dappy, mechanical work on the sparks, cross-review between them).
+  The lead still specifies, orchestrates and owns the verdict, but on sanitised reports only: it never
+  opens the private files, reads the raw diff, or quotes private content into a prompt, and it never
+  escalates the work to a Private N model. The full rules are under "Private lane" above.
 - **Review — attacking the work once it exists**: the reviewer is whoever did *not* write it, judged
   by which model actually produced the edits. Astra-written work is reviewed by **fable** (or opus,
   when it is the lead) in the main loop, against the spec and the diff, with no `codex review` pass.
@@ -170,5 +254,6 @@ the main loop, subagents, or workflows. Split the work by cognitive role, not ju
   the code and owns the final verdict either way.
 - Don't invert this: never spend fable on grunt work, never hand planning, specs, or the review
   verdict to a worker, never let the model that wrote the code be its only reviewer, and never send
-  astra to review its own implementation. Never haiku; never sonnet except as the thin low-effort
-  wrapper that launches the CLI-only models.
+  astra to review its own implementation. Never move private-lane work to a Private N model, and never
+  let the lead read its raw diff. Never haiku; never sonnet except as the thin low-effort wrapper that
+  launches the CLI-only models.
