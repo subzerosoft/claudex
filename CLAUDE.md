@@ -35,14 +35,14 @@ like glm-5.3. The alias is the routing name used in this doc; the opencode provi
 name (kept distinct because `nova` collides with a built-in registry provider and would inherit
 phantom models):
 
-| alias   | opencode model id                     | host                        | serving                                  |
-| ------- | ------------------------------------- | --------------------------- | ---------------------------------------- |
-| nova    | `spark1/qwen3.8-27b`                  | spark1 · 192.168.1.44:8000  | vLLM, 262k context                       |
-| quentin | `spark2/qwen3.8-27b`                  | spark2 · 192.168.1.113:8000 | vLLM, 262k context, DFlash2 k=7 (faster) |
-| dappy   | `studio/Qwen/Qwen3.8-Flash-Next-Q8_0` | studio · 192.168.1.178:8080 | llama.cpp, 64k context as launched       |
+| alias   | opencode model id                     | host                        | serving                            |
+| ------- | ------------------------------------- | --------------------------- | ---------------------------------- |
+| nova    | `spark1/qwen3.8-27b`                  | spark1 · 192.168.1.44:8000  | vLLM, 262k context, DFlash2 k=7    |
+| quentin | `spark2/qwen3.8-27b`                  | spark2 · 192.168.1.113:8000 | vLLM, 262k context, DFlash2 k=7    |
+| dappy   | `studio/Qwen/Qwen3.8-Flash-Next-Q8_0` | studio · 192.168.1.178:8080 | llama.cpp, 256k context (per slot) |
 
-nova and quentin are the same model on twin machines; quentin has speculative decoding and is the
-faster of the two — pick whichever is idle (one job per host, see Multitask). dappy is the bigger
+nova and quentin are the same model on identically configured twin machines — pick whichever is
+idle (one job per host, see Multitask). dappy is the bigger
 model: the private lane's implementer of choice, its reviewer, and its escalation ceiling. All three
 are Private Y, which constrains what the *lead* may see, not just where inference runs — see the
 private lane below.
@@ -182,10 +182,13 @@ How to apply:
     (dappy takes ~35 s to answer one word, because the 177B model chews through opencode's system
     prompt first; the sparks take 7–25 s). If a run hits the cap, kill it and retry once before
     concluding the host is down; `curl http://<host>/v1/models` tells you whether the server is up.
-  - Multitask N (the local models): one in-flight job per alias — never queue a second prompt on a
-    host until the first returns. Parallelism is across hosts only (nova, quentin and dappy can each
-    hold one job at once); in workflows use `pipeline`/sequential steps per alias, and
-    `isolation: 'worktree'` when two hosts edit the same repo.
+  - Multitask N (the local models): one delegated task per alias at a time — never queue a second
+    prompt on a host until the first returns, to avoid overloading the box. Parallelism is across
+    hosts only (nova, quentin and dappy can each hold one job at once); in workflows use
+    `pipeline`/sequential steps per alias, and `isolation: 'worktree'` when two hosts edit the same
+    repo. A server's own slot count is not a licence to fan out: dappy runs two llama.cpp slots, but
+    those exist so a single `opencode run` can stream its title and build turns at once — still one
+    delegated task on the host, never two.
 
 Using gpt-6-astra inside workflows and subagents (the `model` parameter only takes Claude models, so
 use a wrapper; from the main loop, call `codex exec` / `codex review` directly instead):
