@@ -1,0 +1,94 @@
+---
+name: worker-invocation
+description: How to actually invoke worker models from the main loop, subagents and workflows — gpt-6-astra via the Codex CLI, glm-5.3 and the LAN models (nova/quentin/dappy) via opencode. Exact command shapes, the load-bearing `--auto` and `< /dev/null` flags on every opencode run, timeouts, the sonnet wrapper pattern for workflows and the Agent tool, Multitask-N limits, and labels/isolation/budget. Load this before delegating to any worker; the routing decision (which model) lives in CLAUDE.md.
+---
+
+# Invoking worker models
+
+The routing decision — which model does what — is in `~/.claude/CLAUDE.md`. This skill is the *how*:
+the command shapes and wrapper patterns for handing work to a worker and getting the result back.
+
+## Reaching each model
+
+- **Claude models (fable, opus)** run via the Agent/Workflow `model` parameter. fable stays in the
+  main loop holding the spec and the verdict. opus is the Claude-side implementer (`model: 'opus'`
+  subagents), reached when the implementation chain falls back from astra. Use `isolation: 'worktree'`
+  when several implementers run in parallel. fable edits files directly only when delegation overhead
+  would exceed the task. Never select sonnet or haiku to do work; sonnet at `effort: 'low'` is allowed
+  solely as the thin wrapper that launches the CLI-only models (below).
+- **gpt-6-astra** is only reachable through the Codex CLI — `codex exec` / `codex review` (my
+  `~/.codex/config.toml` defaults to gpt-6-astra). It is not a selectable subagent model. From the
+  main loop, call `codex exec` / `codex review` directly via Bash (the codex-implementation,
+  codex-computer-use and codex-review skills give the command shapes); the sonnet wrapper below is
+  only for workflows and parallel fan-out. Always pass `-c model_reasoning_effort=...` explicitly —
+  `"high"` is the default for Claude-initiated codex runs (don't rely on the CLI's built-in default or
+  on my config.toml, which sets xhigh for my own interactive use). That default is not a mandate:
+  pick a level to fit the task. The ladder is low/medium/high/xhigh/max/ultra — medium for trivial
+  mechanical edits, xhigh/max for the hardest reviews or diagnoses.
+- **glm-5.3** runs through the opencode CLI:
+  `opencode run --auto -m ollama/glm-5.3:cloud "<prompt>" < /dev/null` (provider in
+  `~/.config/opencode/opencode.jsonc`, pointing at the local Ollama daemon
+  `http://localhost:11434/v1`, which relays `:cloud` models to ollama.com). opencode gives it a real
+  tool loop (edits, commands). For a one-off raw completion, `ollama run glm-5.3:cloud "<prompt>"`
+  also works but has no agentic loop (and is not on the permission allowlist, so it prompts).
+- **nova, quentin, dappy** use the same opencode CLI with the model ids from the alias table in
+  CLAUDE.md: `opencode run --auto -m spark2/qwen3.8-27b "<prompt>" < /dev/null` (likewise
+  `spark1/qwen3.8-27b` and `studio/Qwen/Qwen3.8-Flash-Next-Q8_0`). Providers, hosts and context
+  limits live in `~/.config/opencode/opencode.jsonc`, where `share` is disabled so opencode never
+  uploads a session.
+
+## Two load-bearing parts of every `opencode run`
+
+For glm-5.3 and the local models alike:
+
+- `< /dev/null` — `opencode run` reads stdin to EOF whenever stdin is not a terminal, and the Bash
+  tool hands it a socket that may never close, so without the redirect the run hangs *before it ever
+  contacts the model* (idle process, idle server, nothing in opencode's log after `init`). This bit
+  roughly every other run until it was found. Never omit it.
+- `--auto` — auto-approves tool permissions; a headless run otherwise blocks forever on the first
+  permission prompt.
+
+Cap every run with an explicit timeout or background-and-poll: local prompt processing is slow (dappy
+takes ~35 s to answer one word because the 177B model chews through opencode's system prompt first;
+the sparks take 7–25 s; glm varies). If a run hits the cap, kill it and retry once before concluding
+the host is down; `curl http://<host>/v1/models` tells you whether the server is up.
+
+## Multitask N — the local models
+
+One delegated task per alias at a time; never queue a second prompt on a host until the first returns,
+to avoid overloading the box. Parallelism is across hosts only (nova, quentin and dappy can each hold
+one job at once). In workflows use `pipeline`/sequential steps per alias, and `isolation: 'worktree'`
+when two hosts edit the same repo. A server's own slot count is not a licence to fan out: dappy runs
+two llama.cpp slots, but those exist so a single `opencode run` can stream its title and build turns
+at once — still one delegated task on the host, never two. glm-5.3 is Multitask Y and can take several
+jobs at once.
+
+## The sonnet wrapper — codex and opencode inside workflows and subagents
+
+The Workflow/Agent `model` parameter only takes Claude models, so a CLI-only worker (gpt-6-astra,
+glm-5.3, or a LAN model) is launched by a thin Claude wrapper:
+
+- Spawn a wrapper agent with `model: 'sonnet', effort: 'low'` — the ONLY sanctioned use of sonnet,
+  pure plumbing; the real work is the worker. Sonnet not haiku, because the wrapper still has to
+  shell-quote the worker's prompt and extract its output, and a slip there silently corrupts the
+  worker's input. Its prompt instructs it to write a self-contained worker prompt, run the CLI via
+  Bash, and return the report (use `schema` on the wrapper to get structured output back).
+- The command it runs:
+  - gpt-6-astra: `codex exec -c model_reasoning_effort="high"` (see the codex skills for full shapes).
+  - glm-5.3 / LAN models: `opencode run --auto -m <model id> "<prompt>" < /dev/null` — the
+    `< /dev/null` and `--auto` rules above apply verbatim.
+- `effort`, `label` and `schema` are Workflow `agent()` options; the Agent tool has none of them
+  (only `model` and `isolation`), so an Agent-tool wrapper is `model: 'sonnet'` plus a prompt,
+  inherits the session effort, and carries the worker marker in its `description` instead of a label.
+- Label workflow agents with the worker as prefix, e.g. `{label: 'gpt-6-astra:review-auth'}`,
+  `{label: 'glm-5.3:review-auth'}`, `{label: 'dappy:implement-export'}` — the workflow UI shows the
+  wrapper's Claude model, so the label is the only sign of the real worker.
+- Parallel implementation agents must use `isolation: 'worktree'` so edits don't collide in the
+  shared checkout. Local models are Multitask N: `parallel()` only across different hosts, never two
+  agents onto the same alias.
+- CLI runs can exceed Bash's 10-minute timeout: pass an explicit timeout, or background-and-poll for
+  the report file. Workflow token budgets count only Claude tokens; codex and opencode work is free
+  and invisible to `budget.spent()`.
+- In the private lane the wrapper is Anthropic-hosted like the lead, so it gets the abstract task and
+  returns the sanitised report file — it never reads the private files, the raw diff, or the raw
+  `opencode run` stdout. See the private-lane skill.

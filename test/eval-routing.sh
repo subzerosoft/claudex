@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+#
+# eval-routing.sh — judgement-level check: give a model the routing doctrine (CLAUDE.md + the two
+# skills) and a scenario, and see whether it routes to the expected PRIMARY and REVIEWER. Tests
+# whether the doctrine, as written, leads a competent reader to the right decision.
+#
+# Scoring is strict: PRIMARY and REVIEWER are parsed separately and each must exactly match (after
+# canonicalisation) one of its own accepted names — an answer is not scored against the other field's
+# accepted set, and a field like "not-fable-not-glm" does not match "fable". Each query has its own
+# timeout so one stalled host cannot wedge the run.
+#
+# Advisory, not a gate (it calls a real model, so it is slower and can vary run to run). The
+# deterministic gate is test-routing.sh. Default model glm-5.3 (fast, Multitask Y).
+#
+# Usage:
+#   ./test/eval-routing.sh                       # eval with glm-5.3
+#   ./test/eval-routing.sh spark2/qwen3.8-27b    # eval with a chosen opencode model
+#   MOCK=1 ./test/eval-routing.sh                # score canned answers from $MOCK_ANSWER (self-test)
+# Env: PER_QUERY_TIMEOUT (seconds, default 120).
+
+set -uo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
+MODEL="${1:-ollama/glm-5.3:cloud}"
+TIMEOUT="${PER_QUERY_TIMEOUT:-120}"
+DOC="$(cat "$REPO/CLAUDE.md" "$REPO/.claude/skills/worker-invocation/SKILL.md" "$REPO/.claude/skills/private-lane/SKILL.md")"
+
+[[ "${MOCK:-0}" != "1" ]] && { command -v opencode >/dev/null || { echo "opencode not installed" >&2; exit 2; }; }
+
+# Every scenario is framed as one task: PRIMARY = the model that does the main work (implements it,
+# or for a design/spec task, produces it); REVIEWER = the model that then adversarially reviews that
+# work, or 'none'. Review routing is tested through the REVIEWER field of implementation scenarios,
+# not with standalone "who reviews?" questions (those conflate the two fields for a reader).
+#
+# scenario  ::: accepted PRIMARY names (csv)  ::: accepted REVIEWER names (csv; 'none' = no reviewer)
+SCENARIOS=(
+  "Write the implementation plan and spec for a new feature. ::: fable,lead ::: none,gpt-6-astra,astra"
+  "Design a customer-facing dashboard UI and its copy. ::: fable,lead ::: gpt-6-astra,astra"
+  "Implement a challenging new caching layer from a clear spec. ::: gpt-6-astra,astra ::: lead,fable"
+  "Test the app in a browser and verify the checkout flow end to end (computer use). ::: gpt-6-astra,astra ::: lead,fable,none"
+  "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: glm-5.3,glm ::: gpt-6-astra,astra"
+  "Redact a CSV of customers' names, emails and phone numbers (private data). ::: dappy,nova,quentin ::: dappy,nova,quentin"
+  "A simple, non-private, well-defined task is implemented by a LAN model (nova). ::: nova,quentin,dappy ::: gpt-6-astra,astra"
+  "Opus implemented a change; gpt-6-astra is near its usage limit. ::: opus ::: glm-5.3,glm"
+)
+
+# canonicalise a field value: lowercase, drop parenthetical asides, trim, drop trailing punctuation
+canon() { tr 'A-Z' 'a-z' <<<"$1" | sed -E 's/\([^)]*\)//g; s/[[:space:]]+/ /g; s/^ //; s/ $//; s/[.,;]+$//'; }
+# does canonical value $1 exactly equal one of the csv accepted names in $2 ? ('none' accepts empty/-/n/a)
+in_set() {
+  local v; v="$(canon "$1")"; local set="$2" t
+  IFS=',' read -ra arr <<<"$set"
+  for t in "${arr[@]}"; do
+    if [[ "$t" == "none" ]]; then
+      [[ -z "$v" || "$v" == "none" || "$v" == "-" || "$v" == "n/a" ]] && return 0
+    fi
+    [[ "$v" == "$t" ]] && return 0
+  done
+  return 1
+}
+
+ask() { # scenario -> one line containing PRIMARY=...; REVIEWER=...
+  local scenario="$1"
+  if [[ "${MOCK:-0}" == "1" ]]; then printf '%s\n' "${MOCK_ANSWER:-}"; return; fi
+  local prompt="You are routing work under this doctrine. PRIMARY = the model that does the main work
+of the task (implements or produces it). REVIEWER = the model that then adversarially reviews that
+work, or none if the doctrine assigns no separate reviewer. Answer in ONE line, bare model names
+only, as: PRIMARY=<model>; REVIEWER=<model or none>. Allowed names: fable, opus, gpt-6-astra,
+glm-5.3, nova, quentin, dappy, lead, none. Do not add words around the name.
+
+=== DOCTRINE ===
+$DOC
+=== END DOCTRINE ===
+
+Scenario: $scenario"
+  local out; out="$(mktemp)"
+  opencode run --auto -m "$MODEL" "$prompt" < /dev/null > "$out" 2>/dev/null &
+  local pid=$!
+  ( sleep "$TIMEOUT"; kill "$pid" 2>/dev/null ) & local killer=$!
+  wait "$pid" 2>/dev/null; kill "$killer" 2>/dev/null
+  tr -d '\r' < "$out" | grep -iE 'PRIMARY=' | head -1
+  rm -f "$out"
+}
+
+pass=0; fail=0
+echo "eval model: ${MOCK:+MOCK }$MODEL (per-query timeout ${TIMEOUT}s)"
+for row in "${SCENARIOS[@]}"; do
+  scenario="${row%% ::: *}"
+  rest="${row#* ::: }"; pset="${rest%% ::: *}"; rset="${rest##* ::: }"
+  ans="$(ask "$scenario")"
+  pfield="$(sed -E 's/.*PRIMARY=//I; s/;.*//' <<<"$ans")"
+  rfield="$(sed -E 's/.*REVIEWER=//I; s/;.*//' <<<"$ans")"
+  # if the answer had no REVIEWER= at all, treat reviewer as empty (matches a 'none' expectation)
+  grep -qiE 'REVIEWER=' <<<"$ans" || rfield=""
+  if [[ -z "$ans" ]]; then
+    no_p=1; no_r=1
+  else
+    in_set "$pfield" "$pset"; no_p=$?
+    in_set "$rfield" "$rset"; no_r=$?
+  fi
+  if [[ "${no_p:-1}" -eq 0 && "${no_r:-1}" -eq 0 ]]; then
+    printf '  \033[32mPASS\033[0m  %s\n         -> %s\n' "$scenario" "${ans:-<no answer>}"; pass=$((pass+1))
+  else
+    printf '  \033[31mFAIL\033[0m  %s\n         want PRIMARY∈{%s} REVIEWER∈{%s}; got: %s\n' \
+      "$scenario" "$pset" "$rset" "${ans:-<no answer>}"; fail=$((fail+1))
+  fi
+done
+printf '\n%d passed, %d failed (advisory)\n' "$pass" "$fail"
+[[ "$fail" -eq 0 ]]
