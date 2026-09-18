@@ -33,9 +33,10 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   also works but has no agentic loop (and is not on the permission allowlist, so it prompts).
 - **nova, quentin, dappy** use the same opencode CLI with the model ids from the alias table in
   CLAUDE.md: `opencode run --auto -m spark2/qwen3.8-27b "<prompt>" < /dev/null` (likewise
-  `spark1/qwen3.8-27b` and `studio/Qwen/Qwen3.8-Flash-Next-Q8_0`). Providers, hosts and context
-  limits live in `~/.config/opencode/opencode.jsonc`, where `share` is disabled so opencode never
-  uploads a session.
+  `spark1/qwen3.8-27b` and `studio/deepseek-v4.1-flash`; dappy's previous model stays configured as
+  `studio-qwen/Qwen/Qwen3.8-Flash-Next-Q8_0` for reverting). Providers, hosts and context limits
+  live in `~/.config/opencode/opencode.jsonc`, where `share` is disabled so opencode never uploads a
+  session.
 
 ## Two load-bearing parts of every `opencode run`
 
@@ -48,20 +49,22 @@ For glm-5.3 and the local models alike:
 - `--auto` — auto-approves tool permissions; a headless run otherwise blocks forever on the first
   permission prompt.
 
-Cap every run with an explicit timeout or background-and-poll: local prompt processing is slow (dappy
-takes ~35 s to answer one word because the 177B model chews through opencode's system prompt first;
-the sparks take 7–25 s; glm varies). If a run hits the cap, kill it and retry once before concluding
-the host is down; `curl http://<host>/v1/models` tells you whether the server is up.
+Cap every run with an explicit timeout or background-and-poll (macOS has no `timeout` binary: use the
+Bash tool's timeout parameter or `gtimeout`): local prompt processing is slow (dappy takes ~25 s to
+answer one word while ds4 prefills opencode's ~12k-token system prompt and ~3 s once that prefix is
+cached, which needs a byte-identical prompt — no duplicate skill dirs; ~35 s on its Qwen/llama.cpp
+fallback; the sparks take 7–25 s; glm varies). If a run hits the cap, kill it and retry once before
+concluding the host is down; `curl http://<host>/v1/models` tells you whether the server is up.
 
 ## Multitask N — the local models
 
 One delegated task per alias at a time; never queue a second prompt on a host until the first returns,
 to avoid overloading the box. Parallelism is across hosts only (nova, quentin and dappy can each hold
 one job at once). In workflows use `pipeline`/sequential steps per alias, and `isolation: 'worktree'`
-when two hosts edit the same repo. A server's own slot count is not a licence to fan out: dappy runs
-two llama.cpp slots, but those exist so a single `opencode run` can stream its title and build turns
-at once — still one delegated task on the host, never two. glm-5.3 is Multitask Y and can take several
-jobs at once.
+when two hosts edit the same repo. A server's own slot count is not a licence to fan out: dappy's
+llama.cpp fallback runs two slots, but those exist so a single `opencode run` can stream its title and
+build turns at once — still one delegated task on the host, never two, whichever engine is serving.
+glm-5.3 is Multitask Y and can take several jobs at once.
 
 ## The sonnet wrapper — codex and opencode inside workflows and subagents
 

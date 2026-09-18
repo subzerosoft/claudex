@@ -33,8 +33,13 @@ codex exec \
   --add-dir "$ARTIFACT_DIR" \
   -s workspace-write \
   -o "$REPORT" \
-  "$(cat "$PROMPT")"
+  "$(cat "$PROMPT")" < /dev/null
 ```
+
+`< /dev/null` is load-bearing: like `opencode run`, `codex exec` reads stdin to EOF when stdin is not a
+terminal ("Reading additional input from stdin...") and the Bash tool hands it a socket that never
+closes, so without the redirect the run idles forever before contacting the model (observed
+2026-09-15: zero CPU after minutes). Always pass it; background the call for long runs.
 
 Always pass `-c model_reasoning_effort=...`. Default to `"high"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. medium for trivial mechanical patches, xhigh/max for gnarly changes.
 

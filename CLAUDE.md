@@ -42,15 +42,21 @@ its `:cloud` tag runs inference on ollama.com, hence Private N despite the local
 nova, quentin and dappy are models on my LAN, reached through opencode like glm-5.3. The alias is the
 routing name used here; the opencode provider id is the machine name:
 
-| alias   | opencode model id                     | host                        | serving                          |
-| ------- | ------------------------------------- | --------------------------- | -------------------------------- |
-| nova    | `spark1/qwen3.8-27b`                  | spark1 · 192.168.1.44:8000  | vLLM, 262k context, DFlash2 k=7  |
-| quentin | `spark2/qwen3.8-27b`                  | spark2 · 192.168.1.113:8000 | vLLM, 262k context, DFlash2 k=7  |
-| dappy   | `studio/Qwen/Qwen3.8-Flash-Next-Q8_0` | studio · 192.168.1.178:8080 | llama.cpp, 256k context per slot |
+| alias   | opencode model id            | host                        | serving                                   |
+| ------- | ---------------------------- | --------------------------- | ----------------------------------------- |
+| nova    | `spark1/qwen3.8-27b`         | spark1 · 192.168.1.44:8000  | vLLM, 262k context, DFlash2 k=7           |
+| quentin | `spark2/qwen3.8-27b`         | spark2 · 192.168.1.113:8000 | vLLM, 262k context, DFlash2 k=7           |
+| dappy   | `studio/deepseek-v4.1-flash` | studio · 192.168.1.178:8000 | ds4 (Metal), 1M context, thinking, images |
 
 nova and quentin are the same model on identically configured twins — pick whichever is idle. dappy
 is the bigger local model: the private lane's implementer, reviewer and escalation ceiling. All three
 are Private Y, which constrains what the *lead* may see, not just where inference runs.
+
+dappy fallback — the model it ran before 2026-09-18, kept configured so it can be reverted:
+`studio-qwen/Qwen/Qwen3.8-Flash-Next-Q8_0` on studio · 192.168.1.178:8080, llama.cpp, 256k context
+per slot (the one provider id that is not a bare machine name). It is only reachable while llama.cpp
+is running on :8080. To revert, restart llama.cpp and swap this id back into the dappy row above; the
+opencode config already carries both.
 
 ## Routing — match the model to the task
 

@@ -162,7 +162,7 @@ elif ! command -v opencode >/dev/null 2>&1; then
   printf '  (skipped: opencode not installed)\n'
 else
   models="$(opencode models 2>/dev/null)"
-  for m in "spark1/qwen3.8-27b" "spark2/qwen3.8-27b" "studio/Qwen/Qwen3.8-Flash-Next-Q8_0" "ollama/glm-5.3:cloud"; do
+  for m in "spark1/qwen3.8-27b" "spark2/qwen3.8-27b" "studio/deepseek-v4.1-flash" "studio-qwen/Qwen/Qwen3.8-Flash-Next-Q8_0" "ollama/glm-5.3:cloud"; do
     if grep -qF -- "$m" <<<"$models"; then ok "opencode resolves $m"; else no "opencode does NOT resolve $m"; fi
   done
 fi
