@@ -11,8 +11,11 @@ the command shapes and wrapper patterns for handing work to a worker and getting
 ## Reaching each model
 
 - **Claude models (fable, opus)** run via the Agent/Workflow `model` parameter. fable stays in the
-  main loop holding the spec and the verdict. opus is the Claude-side implementer (`model: 'opus'`
-  subagents), reached when the implementation chain falls back from astra. Use `isolation: 'worktree'`
+  main loop holding the spec and the verdict. opus is the default implementer (`model: 'opus'`
+  subagents); astra is its fallback. Run opus at xhigh effort wherever it can be set: a Workflow
+  `agent()` takes `effort: 'xhigh'`; the Agent tool has no effort option, so an Agent-tool opus
+  subagent relies on the per-model default in `~/.claude/settings.json` (`modelSettings` →
+  `claude-opus-5-5` → `effortLevel: "xhigh"`), else the session effort. Use `isolation: 'worktree'`
   when several implementers run in parallel. fable edits files directly only when delegation overhead
   would exceed the task. Never select sonnet or haiku to do work; sonnet at `effort: 'low'` is allowed
   solely as the thin wrapper that launches the CLI-only models (below).

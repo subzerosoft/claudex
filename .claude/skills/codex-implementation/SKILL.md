@@ -1,13 +1,13 @@
 ---
 name: codex-implementation
-description: Ask Codex CLI (gpt-6-astra) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how gpt-6-astra is invoked for implementation work, and it is the DEFAULT route for any non-trivial implementation or testing task — use it proactively once fable has a spec, not only when the user asks. Also use when the user asks Claude to have Codex or gpt-6-astra implement something, or when the change needs machine-level access outside the repo that astra is already authorized for. Fall back to an opus subagent only when codex is limited out or unavailable.
+description: Ask Codex CLI (gpt-6-astra) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how gpt-6-astra is invoked for implementation work. It is NOT the default implementer — an opus subagent is; use this when opus is limited out or unavailable (the implementation chain opus → gpt-6-astra → glm-5.3), when the user asks Claude to have Codex or gpt-6-astra implement something, or when the change needs machine-level access outside the repo that astra is already authorized for.
 ---
 
 # Codex Implementation
 
-Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split: Claude (fable) specifies, plans, orchestrates, and reviews; astra implements and tests. Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
+Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split: Claude (fable) specifies, plans, orchestrates, and reviews; opus normally implements, and astra steps in here as the second link of the implementation chain. Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
 
-Implementation defaults here. Fall back to an opus subagent (`model: 'opus'`) when codex is limited out or not installed (the implementation fallback chain in CLAUDE.md: gpt-6-astra → opus → glm-5.3), and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
+Implementation defaults to an opus subagent (`model: 'opus'`), not here; come here when opus is limited out (the implementation fallback chain in CLAUDE.md: opus → gpt-6-astra → glm-5.3) or the user asks for astra, and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
 
 ## Workflow
 
@@ -95,6 +95,6 @@ Report:
 
 ## Review After Codex
 
-Always inspect Codex's diff before telling the user the work is done. Because astra wrote it, the Claude lead (fable, or opus when it is the lead) is the reviewer: read the diff against the acceptance criteria, check the verification it claims, and attack it yourself. Do not run codex-review on astra's own edits — that is the model grading its own work. If the run fell back to opus, or opus finished what astra started, those edits are not astra's: send them through codex-review, scoped to the files or hunks opus wrote. Revert only Codex-created mistakes when you are sure they are not user changes. If Codex leaves the repo in a worse state or changes unrelated files, stop and report the issue with the diff summary.
+Always inspect Codex's diff before telling the user the work is done. Because astra wrote it, the Claude lead (fable, or opus when it is the lead) reviews it: read the diff against the acceptance criteria, check the verification it claims, and attack it yourself. glm-5.3 takes the adversarial pass that astra would normally supply. Do not run codex-review on astra's own edits — that is the model grading its own work. If opus finished what astra started, those edits are not astra's: send them through codex-review, scoped to the files or hunks opus wrote. Revert only Codex-created mistakes when you are sure they are not user changes. If Codex leaves the repo in a worse state or changes unrelated files, stop and report the issue with the diff summary.
 
-If `codex` is not installed or the command fails, report the error and fall back to an opus subagent (or implement directly when the change is small), saying which model did the work.
+If `codex` is not installed or the command fails, report the error and drop to the highest implementer still available: an opus subagent if you came here for a reason other than opus being limited out, otherwise glm-5.3 (or implement directly when the change is small). Say which model did the work.
