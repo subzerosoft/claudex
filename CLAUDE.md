@@ -96,6 +96,11 @@ Guardrails (do not invert the roles):
 - Never hand planning, specs, or the review verdict to a worker. Never let the model that wrote the
   code be its only reviewer, and never send astra to review its own implementation. Never haiku;
   never sonnet except as the thin low-effort wrapper that launches the CLI-only models.
+- High effort is the default, not a ceiling. astra and Workflow agents take effort per call, so raise
+  those directly when a task warrants it. The main loop and Agent-tool subagents cannot be raised per
+  task: when a hard spec or plan, a gnarly change or a high-stakes review would run there, say so
+  before starting and suggest `/effort xhigh` (main loop) or a workflow at `effort: 'xhigh'`
+  (implementer) — never silently run it at high.
 
 ## Review — who attacks the work
 

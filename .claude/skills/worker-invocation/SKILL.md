@@ -16,10 +16,12 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   `agent()` takes `effort: 'high'` (raise it to xhigh/max for the hardest changes); the Agent tool
   has no effort option, so an Agent-tool opus subagent relies on the per-model default in
   `~/.claude/settings.json` (`modelSettings` → `claude-opus-5-5` → `effortLevel: "high"`), else the
-  session effort. Use `isolation: 'worktree'`
-  when several implementers run in parallel. fable edits files directly only when delegation overhead
-  would exceed the task. Never select sonnet or haiku to do work; sonnet at `effort: 'low'` is allowed
-  solely as the thin wrapper that launches the CLI-only models (below).
+  session effort. That default cannot be raised per task, so when an implementation needs more than
+  high, tell me and suggest a workflow at `effort: 'xhigh'` (or `/effort xhigh` for main-loop work)
+  instead of spawning it at high. Use `isolation: 'worktree'` when several implementers run in
+  parallel. fable edits files directly only when delegation overhead would exceed the task. Never
+  select sonnet or haiku to do work; sonnet at `effort: 'low'` is allowed solely as the thin wrapper
+  that launches the CLI-only models (below).
 - **gpt-6-astra** is only reachable through the Codex CLI — `codex exec` / `codex review` (my
   `~/.codex/config.toml` defaults to gpt-6-astra). It is not a selectable subagent model. From the
   main loop, call `codex exec` / `codex review` directly via Bash (the codex-implementation,
