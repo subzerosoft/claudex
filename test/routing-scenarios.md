@@ -9,7 +9,7 @@ or opus when it is the lead. Rationale ties back to the routing rules in `CLAUDE
 |---|----------|---------|----------|-----------|
 | 1 | Write a spec / implementation plan for a feature | fable (lead) | — | Planning and specs are the lead's; never handed to a worker. |
 | 2 | Design a user-facing UI, public API, or product copy (taste ≥ 7) | fable | astra | Taste work is fable's to shape; astra attacks the result. |
-| 3 | Implement a challenging or novel change with a clear spec | opus (xhigh) | gpt-6-astra + lead | Non-trivial implementation defaults to opus; every implementation gets astra's adversarial pass and fable's own review. |
+| 3 | Implement a challenging or novel change with a clear spec | opus (high) | gpt-6-astra + lead | Non-trivial implementation defaults to opus; every implementation gets astra's adversarial pass and fable's own review. |
 | 3a | Implement a change while opus is limited out | gpt-6-astra | lead + glm-5.3 | Implementation chain opus → astra → glm; astra-written → the lead reviews, glm takes the adversarial pass, no `codex review`. |
 | 4 | Test an app/UI in a browser or simulator (computer use) | gpt-6-astra | lead | Computer use stays astra's; the lead judges its evidence. |
 | 5 | A simple, well-defined, self-contained task | nova/quentin/dappy | a different local model | Push simple well-defined work down to the LAN models; local cross-review. |

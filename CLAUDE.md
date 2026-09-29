@@ -72,7 +72,7 @@ By cognitive role:
   the whole picture in the main loop. Top taste, so anything user-facing (UI, copy, API design; taste
   ≥ 7) is fable's to shape or judge. Never spent on grunt work.
 - **opus — implementer**: the challenging or novel code, writing and running tests, migrations and
-  first-pass bug-finding, as `model: 'opus'` subagents at xhigh effort. Non-trivial implementation
+  first-pass bug-finding, as `model: 'opus'` subagents at high effort. Non-trivial implementation
   defaults to opus; fable edits directly only when delegation overhead would exceed the task. Also
   becomes the lead when fable is limited out.
 - **gpt-6-astra — adversarial reviewer and computer use**: attacks everyone else's implementation
