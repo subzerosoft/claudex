@@ -1,11 +1,11 @@
 ---
 name: codex-computer-use
-description: Ask Codex CLI (gpt-6-astra) to run local app verification that needs computer use — browser automation, simulators, screenshots, app launching, or independent runtime inspection. This is how gpt-6-astra is invoked for computer-use work, and it is the DEFAULT route whenever a task requires computer use (testing an app or UI) — prefer astra over Claude driving the browser or simulator itself. Use proactively for app/UI testing, and when the user asks Claude to have Codex or gpt-6-astra test a flow, verify UI behavior, inspect a running app, capture screenshots, or report feedback on implemented behavior.
+description: Ask Codex CLI (gpt-6.1-sol) to run local app verification that needs computer use — browser automation, simulators, screenshots, app launching, or independent runtime inspection. This is how gpt-6.1-sol is invoked for computer-use work, and it is the DEFAULT route whenever a task requires computer use (testing an app or UI) — prefer sol over Claude driving the browser or simulator itself. Use proactively for app/UI testing, and when the user asks Claude to have Codex or gpt-6.1-sol test a flow, verify UI behavior, inspect a running app, capture screenshots, or report feedback on implemented behavior.
 ---
 
 # Codex Computer Use
 
-Use Codex as the default agent when the task needs real UI interaction, screenshots, simulator/browser/device state, or an independent runtime check outside Claude's current context. Computer-use testing routes to gpt-6-astra in preference to Claude driving the browser or simulator itself: astra handles the runtime interaction and reports back; Claude (fable) judges the evidence.
+Use Codex as the default agent when the task needs real UI interaction, screenshots, simulator/browser/device state, or an independent runtime check outside Claude's current context. Computer-use testing routes to gpt-6.1-sol in preference to Claude driving the browser or simulator itself: sol handles the runtime interaction and reports back; Claude (fable) judges the evidence.
 
 Do not use this for ordinary code reading, typechecking, linting, or tests Claude can run directly. Launching apps, simulators, or browsers to verify the requested work is fine without asking; ask first only if the run could disrupt the user's environment beyond that (closing their apps, changing system settings, acting on real accounts or data).
 
@@ -52,4 +52,4 @@ Keep the prompt specific enough that Codex does not need the surrounding Claude 
 
 ## Fallback
 
-If `codex` is not installed or astra is limited out, fall back to Claude driving the browser or simulator itself — an opus subagent by default, fable for a quick check — and say which model did the run.
+If `codex` is not installed or sol is limited out, fall back to Claude driving the browser or simulator itself — an opus subagent by default, fable for a quick check — and say which model did the run.

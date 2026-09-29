@@ -1,6 +1,6 @@
 ---
 name: worker-invocation
-description: How to actually invoke worker models from the main loop, subagents and workflows — gpt-6-astra via the Codex CLI, glm-5.3 and the LAN models (nova/quentin/dappy) via opencode. Exact command shapes, the load-bearing `--auto` and `< /dev/null` flags on every opencode run, timeouts, the sonnet wrapper pattern for workflows and the Agent tool, Multitask-N limits, and labels/isolation/budget. Load this before delegating to any worker; the routing decision (which model) lives in CLAUDE.md.
+description: How to actually invoke worker models from the main loop, subagents and workflows — gpt-6.1-sol via the Codex CLI, glm-5.3 and the LAN models (nova/quentin/dappy) via opencode. Exact command shapes, the load-bearing `--auto` and `< /dev/null` flags on every opencode run, timeouts, the sonnet wrapper pattern for workflows and the Agent tool, Multitask-N limits, and labels/isolation/budget. Load this before delegating to any worker; the routing decision (which model) lives in CLAUDE.md.
 ---
 
 # Invoking worker models
@@ -12,7 +12,7 @@ the command shapes and wrapper patterns for handing work to a worker and getting
 
 - **Claude models (fable, opus)** run via the Agent/Workflow `model` parameter. fable stays in the
   main loop holding the spec and the verdict. opus is the default implementer (`model: 'opus'`
-  subagents); astra is its fallback. Run opus at high effort by default: a Workflow
+  subagents); sol is its fallback. Run opus at high effort by default: a Workflow
   `agent()` takes `effort: 'high'` (raise it to xhigh/max for the hardest changes); the Agent tool
   has no effort option, so an Agent-tool opus subagent relies on the per-model default in
   `~/.claude/settings.json` (`modelSettings` → `claude-opus-5-5` → `effortLevel: "high"`), else the
@@ -22,8 +22,8 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   parallel. fable edits files directly only when delegation overhead would exceed the task. Never
   select sonnet or haiku to do work; sonnet at `effort: 'low'` is allowed solely as the thin wrapper
   that launches the CLI-only models (below).
-- **gpt-6-astra** is only reachable through the Codex CLI — `codex exec` / `codex review` (my
-  `~/.codex/config.toml` defaults to gpt-6-astra). It is not a selectable subagent model. From the
+- **gpt-6.1-sol** is only reachable through the Codex CLI — `codex exec` / `codex review` (my
+  `~/.codex/config.toml` defaults to gpt-6.1-sol). It is not a selectable subagent model. From the
   main loop, call `codex exec` / `codex review` directly via Bash (the codex-implementation,
   codex-computer-use and codex-review skills give the command shapes); the sonnet wrapper below is
   only for workflows and parallel fan-out. Always pass `-c model_reasoning_effort=...` explicitly —
@@ -74,7 +74,7 @@ glm-5.3 is Multitask Y and can take several jobs at once.
 
 ## The sonnet wrapper — codex and opencode inside workflows and subagents
 
-The Workflow/Agent `model` parameter only takes Claude models, so a CLI-only worker (gpt-6-astra,
+The Workflow/Agent `model` parameter only takes Claude models, so a CLI-only worker (gpt-6.1-sol,
 glm-5.3, or a LAN model) is launched by a thin Claude wrapper:
 
 - Spawn a wrapper agent with `model: 'sonnet', effort: 'low'` — the ONLY sanctioned use of sonnet,
@@ -83,13 +83,13 @@ glm-5.3, or a LAN model) is launched by a thin Claude wrapper:
   worker's input. Its prompt instructs it to write a self-contained worker prompt, run the CLI via
   Bash, and return the report (use `schema` on the wrapper to get structured output back).
 - The command it runs:
-  - gpt-6-astra: `codex exec -c model_reasoning_effort="high"` (see the codex skills for full shapes).
+  - gpt-6.1-sol: `codex exec -c model_reasoning_effort="high"` (see the codex skills for full shapes).
   - glm-5.3 / LAN models: `opencode run --auto -m <model id> "<prompt>" < /dev/null` — the
     `< /dev/null` and `--auto` rules above apply verbatim.
 - `effort`, `label` and `schema` are Workflow `agent()` options; the Agent tool has none of them
   (only `model` and `isolation`), so an Agent-tool wrapper is `model: 'sonnet'` plus a prompt,
   inherits the session effort, and carries the worker marker in its `description` instead of a label.
-- Label workflow agents with the worker as prefix, e.g. `{label: 'gpt-6-astra:review-auth'}`,
+- Label workflow agents with the worker as prefix, e.g. `{label: 'gpt-6.1-sol:review-auth'}`,
   `{label: 'glm-5.3:review-auth'}`, `{label: 'dappy:implement-export'}` — the workflow UI shows the
   wrapper's Claude model, so the label is the only sign of the real worker.
 - Parallel implementation agents must use `isolation: 'worktree'` so edits don't collide in the

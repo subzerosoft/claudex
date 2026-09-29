@@ -45,7 +45,7 @@ not even a preview.
   because every smarter model is Private N. If dappy can't do it, split the task smaller or ask me;
   never promote it out of the lane (dappy → nova/quentin → me, never a Private N model).
 - Computer use: none of the local models are set up for it, so there is no private computer-use
-  option — ask me rather than routing to astra or opus.
+  option — ask me rather than routing to sol or opus.
 - The sonnet wrapper, if one is used to launch the worker in a workflow, is Anthropic-hosted like the
   lead: it gets the abstract task and relays the worker's report file, never the private files, the
   diff, or the raw stdout.

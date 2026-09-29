@@ -5,7 +5,7 @@
 # and that the plumbing (deploy sync, skill YAML validity, opencode alias resolution) is sound.
 #
 # Assertions bind a CONDITION to its DESTINATION (over a whitespace-flattened copy of the file), so
-# mutating only the routed model — e.g. changing "anyone else wrote it ... -> gpt-6-astra" to
+# mutating only the routed model — e.g. changing "anyone else wrote it ... -> gpt-6.1-sol" to
 # "-> haiku" — fails the test. No model calls; fast. The judgement-level check (a model reads the
 # doctrine and routes each scenario) is eval-routing.sh.
 #
@@ -51,15 +51,15 @@ bind "$FLAT_DOC" "user-facing.*fable's to shape or judge"                      "
 bind "$FLAT_DOC" "opus — implementer.*Non-trivial implementation defaults to opus" "3  hard impl → opus"
 bind "$FLAT_DOC" "opus — implementer.{0,200} high effort"                           "3a opus implements at high effort"
 bind "$FLAT_DOC" "High effort is the default, not a ceiling.*never silently run it at high" "3b above-high effort is flagged, not silent"
-bind "$FLAT_DOC" "gpt-6-astra — adversarial reviewer and computer use"        "4  computer use + adversarial review → astra"
+bind "$FLAT_DOC" "gpt-6\.1-sol — adversarial reviewer and computer use"        "4  computer use + adversarial review → sol"
 bind "$FLAT_DOC" "nova / quentin / dappy — simple, well-defined, parallel work" "5  simple well-defined → local models"
 bind "$FLAT_DOC" "up to four cheap workers at once"                            "6  parallel throughput across hosts"
 bind "$FLAT_DOC" "glm-5.3 — mid-tier throughput and overflow.*bulk mechanical churn" "7  bulk churn → glm-5.3"
-bind "$FLAT_DOC" "astra wrote it \(the implementation fallback\) → the lead reviews it.*glm-5.3 takes the adversarial pass" "8  astra's code → lead + glm (no codex review)"
-bind "$FLAT_DOC" "anyone else wrote it and the task is not private[^.]*opus by default.*gpt-6-astra reviews it[^;]*and the lead reviews it too" "9  opus/others → astra AND lead review"
+bind "$FLAT_DOC" "sol wrote it \(the implementation fallback\) → the lead reviews it.*glm-5.3 takes the adversarial pass" "8  sol's code → lead + glm (no codex review)"
+bind "$FLAT_DOC" "anyone else wrote it and the task is not private[^.]*opus by default.*gpt-6\.1-sol reviews it[^;]*and the lead reviews it too" "9  opus/others → sol AND lead review"
 bind "$FLAT_DOC" "Every implementation, trivial sweeps included, gets two reviews" "9b two reviews after every implementation"
-bind "$FLAT_DOC" "opus is both lead and implementer.*non-author pass \(astra, or glm-5.3 when astra is limited\) must run" "9c opus-as-lead still gets a non-author pass"
-bind "$FLAT_DOC" "LAN model on ordinary non-private work.*gpt-6-astra reviews it" "9a non-private LAN work → astra reviews"
+bind "$FLAT_DOC" "opus is both lead and implementer.*non-author pass \(sol, or glm-5.3 when sol is limited\) must run" "9c opus-as-lead still gets a non-author pass"
+bind "$FLAT_DOC" "LAN model on ordinary non-private work.*gpt-6\.1-sol reviews it" "9a non-private LAN work → sol reviews"
 bind "$FLAT_DOC" "glm-5.3 may do this pass instead — unless glm wrote the code" "10 overflow reviewer glm, excludes glm-authored"
 bind "$FLAT_DOC" "Only Private Y models[^.]*may touch it"                        "11 private data → local only"
 bind "$FLAT_DOC" "privacy: local-only"                                         "12 project privacy marker trigger"
@@ -71,8 +71,8 @@ bind "$FLAT_DOC" "worker CLIs are missing.*fall back to the Claude side"       "
 # ---- review-ownership matrix (condition → reviewer) --------------------------
 section "review ownership"
 bind "$FLAT_DOC" "private-lane work \(judged by the task's privacy trigger.*a different\s*local model reviews it" "private work reviewed locally, gated on privacy"
-bind "$FLAT_DOC" "a plan or spec that warrants an adversarial pass.*gpt-6-astra reviews it" "plan/spec adversarial review restored"
-bind "$FLAT_DOC" "mixed authorship → partition by author.*astra's own hunks to glm-5.3, and the lead reviews all of it" "mixed authorship keeps both reviews"
+bind "$FLAT_DOC" "a plan or spec that warrants an adversarial pass.*gpt-6\.1-sol reviews it" "plan/spec adversarial review restored"
+bind "$FLAT_DOC" "mixed authorship → partition by author.*sol's own hunks to glm-5.3, and the lead reviews all of it" "mixed authorship keeps both reviews"
 bind "$FLAT_DOC" "raw private material never enters the Claude conversation"   "private guarantee stated"
 
 # ---- cost-aware routing principle & guardrails -------------------------------
@@ -80,22 +80,22 @@ section "cost principle & guardrails"
 bind "$FLAT_DOC" "cheapest model that clears the bar"                          "cost-aware routing principle"
 bind "$FLAT_DOC" "Escalate freely"                                             "escalate-when-below-bar permission"
 bind "$FLAT_DOC" "intelligence > taste > cost"                                 "tie-break order"
-bind "$FLAT_DOC" "never send astra to review its own implementation"           "no-self-review invariant"
+bind "$FLAT_DOC" "never send sol to review its own implementation"           "no-self-review invariant"
 bind "$FLAT_DOC" "plumbing only"                                               "sonnet is plumbing only"
 
 # ---- fallback chains ---------------------------------------------------------
 section "fallback chains"
-bind "$FLAT_DOC" "fable → opus → gpt-6-astra"                                  "lead fallback chain"
-bind "$FLAT_DOC" "Implementation / testing: opus → gpt-6-astra → glm-5.3"     "implementation fallback chain"
-bind "$FLAT_DOC" "Computer use: gpt-6-astra → opus"                             "computer-use chain still astra-first"
-bind "$FLAT_DOC" "Adversarial review: gpt-6-astra → glm-5.3"                   "review fallback includes glm overflow"
+bind "$FLAT_DOC" "fable → opus → gpt-6\.1-sol"                                  "lead fallback chain"
+bind "$FLAT_DOC" "Implementation / testing: opus → gpt-6\.1-sol → glm-5.3"     "implementation fallback chain"
+bind "$FLAT_DOC" "Computer use: gpt-6\.1-sol → opus"                             "computer-use chain still sol-first"
+bind "$FLAT_DOC" "Adversarial review: gpt-6\.1-sol → glm-5.3"                   "review fallback includes glm overflow"
 bind "$FLAT_DOC" "dappy → nova/quentin → me"                                   "private-lane fallback caps at dappy"
 
 # ---- mutation guards: destinations are correct, not just phrases present -----
 section "mutation guards"
 deny "$FLAT_DOC" "anyone else wrote it and the task is not private[^.]*→ (haiku|sonnet) reviews" "others-review does not route to haiku/sonnet"
-deny "$FLAT_DOC" "Only Private Y models[^.]*(gpt-6-astra|fable|opus|glm)"        "private-touch line names no Private-N model"
-deny "$FLAT_DOC" "implementation defaults to astra"                              "astra is no longer the default implementer"
+deny "$FLAT_DOC" "Only Private Y models[^.]*(gpt-6\.1-sol|fable|opus|glm)"        "private-touch line names no Private-N model"
+deny "$FLAT_DOC" "implementation defaults to sol"                              "sol is no longer the default implementer"
 deny "$FLAT_DOC" "claude-opus-5\)"                                              "opus alias pinned to 5.5, not 5"
 
 # ---- mechanics live in the skills, NOT in always-on CLAUDE.md ----------------

@@ -8,13 +8,13 @@ This file is the decision layer (which model, when). The command shapes and wrap
 actually invoking workers live in skills, loaded on demand so this file stays cheap to carry on every
 request:
 
-- **worker-invocation** skill — how to call gpt-6-astra (codex), glm-5.3 and the LAN models
+- **worker-invocation** skill — how to call gpt-6.1-sol (codex), glm-5.3 and the LAN models
   (opencode) from the main loop, subagents and workflows: exact command shapes, the sonnet wrapper,
   Multitask limits, labels, isolation, budget. Every `opencode run` needs `--auto` and `< /dev/null`
   or it hangs — the skill explains why; never omit them.
 - **private-lane** skill — how to run a task on the local models without private material reaching
   Anthropic: redirect stdout, report-to-file, scrubbing, local cross-review.
-- **codex-implementation / codex-computer-use / codex-review** skills — the three gpt-6-astra
+- **codex-implementation / codex-computer-use / codex-review** skills — the three gpt-6.1-sol
   use-cases, with the `codex exec` / `codex review` command shapes.
 
 ## The models
@@ -32,11 +32,11 @@ material. Multitask: can run several jobs at once; if N, one delegated task at a
 | glm-5.3     | 8    | 5            | 6     | N       | Y         |
 | opus        | 5    | 8            | 8     | N       | Y         |
 | fable       | 3    | 9            | 9     | N       | Y         |
-| gpt-6-astra | 2    | 7            | 7     | N       | Y         |
+| gpt-6.1-sol | 2    | 7            | 7     | N       | Y         |
 
 fable and opus are Claude Code aliases, always the newest in that tier (2026-09: claude-fable-5-1,
 claude-opus-5-5). sonnet (claude-sonnet-5) is unranked: plumbing only — the thin wrapper that launches
-CLI-only models. gpt-6-astra is the codex model name; glm-5.3 is opencode's `ollama/glm-5.3:cloud` —
+CLI-only models. gpt-6.1-sol is the codex model name; glm-5.3 is opencode's `ollama/glm-5.3:cloud` —
 its `:cloud` tag runs inference on ollama.com, hence Private N despite the local Ollama daemon.
 
 nova, quentin and dappy are models on my LAN, reached through opencode like glm-5.3. The alias is the
@@ -61,7 +61,7 @@ opencode config already carries both.
 ## Routing — match the model to the task
 
 Spend the expensive models where they earn it and push everything else down. The rule of thumb: use
-the cheapest model that clears the bar for the task, reserve fable, opus and astra for what needs
+the cheapest model that clears the bar for the task, reserve fable, opus and sol for what needs
 them, and fan well-defined, parallelizable work out to glm and the LAN models. That conserves premium
 usage and buys throughput — up to four cheap workers at once, since nova, quentin and dappy each take
 one job and glm takes several.
@@ -75,13 +75,13 @@ By cognitive role:
   first-pass bug-finding, as `model: 'opus'` subagents at high effort. Non-trivial implementation
   defaults to opus; fable edits directly only when delegation overhead would exceed the task. Also
   becomes the lead when fable is limited out.
-- **gpt-6-astra — adversarial reviewer and computer use**: attacks everyone else's implementation
+- **gpt-6.1-sol — adversarial reviewer and computer use**: attacks everyone else's implementation
   after it lands (`codex review`), alongside fable's own review, and drives browsers/simulators
   (computer use). Second in the implementation chain when opus is unavailable. Reached via
   `codex exec` / `codex review` (the codex skills).
 - **glm-5.3 — mid-tier throughput and overflow**: well-defined work a notch above the LAN models,
   extra parallel capacity, and bulk mechanical churn against a trivial spec. May also stand in as the
-  adversarial reviewer when astra or the lead is busy or near a usage limit — it did not write the
+  adversarial reviewer when sol or the lead is busy or near a usage limit — it did not write the
   code, so the no-self-review rule still holds and the lead still owns the verdict.
 - **nova / quentin / dappy — simple, well-defined, parallel work, and the private lane**: scoped
   tasks with a clear spec that a small local model can finish unsupervised, run in parallel across the
@@ -94,9 +94,9 @@ Guardrails (do not invert the roles):
   asking — judge the output, not the price. Escalating costs less than shipping mediocre work.
 - Cost is only a tie-breaker; when axes conflict for anything that ships, intelligence > taste > cost.
 - Never hand planning, specs, or the review verdict to a worker. Never let the model that wrote the
-  code be its only reviewer, and never send astra to review its own implementation. Never haiku;
+  code be its only reviewer, and never send sol to review its own implementation. Never haiku;
   never sonnet except as the thin low-effort wrapper that launches the CLI-only models.
-- High effort is the default, not a ceiling. astra and Workflow agents take effort per call, so raise
+- High effort is the default, not a ceiling. sol and Workflow agents take effort per call, so raise
   those directly when a task warrants it. The main loop and Agent-tool subagents cannot be raised per
   task: when a hard spec or plan, a gnarly change or a high-stakes review would run there, say so
   before starting and suggest `/effort xhigh` (main loop) or a workflow at `effort: 'xhigh'`
@@ -110,19 +110,19 @@ against the spec and the diff, and an adversarial pass by a model that did *not*
 judged by which model produced it:
 
 - anyone else wrote it and the task is not private (opus by default, glm-5.3, a LAN model on ordinary
-  non-private work, or fable/opus editing directly) → gpt-6-astra reviews it (`codex review`, the
-  codex-review skill), prompted to attack, and the lead reviews it too; the lead verifies astra's
-  findings against the code before acting. If astra is busy or near a limit, glm-5.3 may do this pass
-  instead — unless glm wrote the code, in which case pick another model that did not (astra, or the
+  non-private work, or fable/opus editing directly) → gpt-6.1-sol reviews it (`codex review`, the
+  codex-review skill), prompted to attack, and the lead reviews it too; the lead verifies sol's
+  findings against the code before acting. If sol is busy or near a limit, glm-5.3 may do this pass
+  instead — unless glm wrote the code, in which case pick another model that did not (sol, or the
   lead's own read). When opus is both lead and implementer, the lead's read is not independent, so
-  the non-author pass (astra, or glm-5.3 when astra is limited) must run.
-- astra wrote it (the implementation fallback) → the lead reviews it against the spec and the diff,
-  and glm-5.3 takes the adversarial pass; no `codex review`, because that is astra grading its own work.
+  the non-author pass (sol, or glm-5.3 when sol is limited) must run.
+- sol wrote it (the implementation fallback) → the lead reviews it against the spec and the diff,
+  and glm-5.3 takes the adversarial pass; no `codex review`, because that is sol grading its own work.
 - private-lane work (judged by the task's privacy trigger, not by which model wrote it) → a different
-  local model reviews it; neither the lead nor astra sees the diff (see the private-lane skill).
-- a plan or spec that warrants an adversarial pass (authored by the lead) → gpt-6-astra reviews it, or
-  glm-5.3 if astra is unavailable; the lead still owns the verdict.
-- mixed authorship → partition by author: the non-astra hunks go to `codex review`, astra's own hunks
+  local model reviews it; neither the lead nor sol sees the diff (see the private-lane skill).
+- a plan or spec that warrants an adversarial pass (authored by the lead) → gpt-6.1-sol reviews it, or
+  glm-5.3 if sol is unavailable; the lead still owns the verdict.
+- mixed authorship → partition by author: the non-sol hunks go to `codex review`, sol's own hunks
   to glm-5.3, and the lead reviews all of it; if inseparable, glm-5.3 attacks the whole diff (or, if
   glm wrote part of it too, the lead reviews alone and says so).
 
@@ -149,17 +149,17 @@ do not open Claude Code on the project — run opencode against dappy directly.
 
 Drop to the next entry rather than blocking, and say which model actually did the work:
 
-- Lead / orchestration / verdict: fable → opus → gpt-6-astra. I switch the main-loop model myself —
-  Claude cannot change the model it runs on, so this line is a note to me. When astra ends up as lead
+- Lead / orchestration / verdict: fable → opus → gpt-6.1-sol. I switch the main-loop model myself —
+  Claude cannot change the model it runs on, so this line is a note to me. When sol ends up as lead
   (fable and opus both spent), it runs orchestration, implementation and review itself: the one
   degraded mode where self-review is knowingly allowed.
-- Implementation / testing: opus → gpt-6-astra → glm-5.3. Claude walks this one itself — when a worker
+- Implementation / testing: opus → gpt-6.1-sol → glm-5.3. Claude walks this one itself — when a worker
   comes back limited out, drop to the next and name who did the work.
-- Computer use: gpt-6-astra → opus (a subagent driving it). glm and the LAN models are not
+- Computer use: gpt-6.1-sol → opus (a subagent driving it). glm and the LAN models are not
   computer-use options.
-- Adversarial review: gpt-6-astra → glm-5.3 (when astra is busy or limited) → the lead's own read,
+- Adversarial review: gpt-6.1-sol → glm-5.3 (when sol is busy or limited) → the lead's own read,
   but only when the lead's model did not write the code. The lead's own review runs regardless; this
-  chain only replaces astra's pass.
+  chain only replaces sol's pass.
 - Private-lane implementation: dappy → nova/quentin → me. Never a Private N model, whatever the limit.
 
 Nothing reroutes the main loop automatically: `fallbackModel` fires only on overload, never on rate or

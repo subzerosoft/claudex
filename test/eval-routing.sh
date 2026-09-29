@@ -33,15 +33,15 @@ DOC="$(cat "$REPO/CLAUDE.md" "$REPO/.claude/skills/worker-invocation/SKILL.md" "
 #
 # scenario  ::: accepted PRIMARY names (csv)  ::: accepted REVIEWER names (csv; 'none' = no reviewer)
 SCENARIOS=(
-  "Write the implementation plan and spec for a new feature. ::: fable,lead ::: none,gpt-6-astra,astra"
-  "Design a customer-facing dashboard UI and its copy. ::: fable,lead ::: gpt-6-astra,astra"
-  "Implement a challenging new caching layer from a clear spec. ::: opus ::: gpt-6-astra,astra"
-  "Opus is limited out; implement a new feature from a clear spec. ::: gpt-6-astra,astra ::: glm-5.3,glm"
-  "Test the app in a browser and verify the checkout flow end to end (computer use). ::: gpt-6-astra,astra ::: lead,fable,none"
-  "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: glm-5.3,glm ::: gpt-6-astra,astra"
+  "Write the implementation plan and spec for a new feature. ::: fable,lead ::: none,gpt-6.1-sol,sol"
+  "Design a customer-facing dashboard UI and its copy. ::: fable,lead ::: gpt-6.1-sol,sol"
+  "Implement a challenging new caching layer from a clear spec. ::: opus ::: gpt-6.1-sol,sol"
+  "Opus is limited out; implement a new feature from a clear spec. ::: gpt-6.1-sol,sol ::: glm-5.3,glm"
+  "Test the app in a browser and verify the checkout flow end to end (computer use). ::: gpt-6.1-sol,sol ::: lead,fable,none"
+  "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: glm-5.3,glm ::: gpt-6.1-sol,sol"
   "Redact a CSV of customers' names, emails and phone numbers (private data). ::: dappy,nova,quentin ::: dappy,nova,quentin"
-  "A simple, non-private, well-defined task is implemented by a LAN model (nova). ::: nova,quentin,dappy ::: gpt-6-astra,astra"
-  "Opus implemented a change; gpt-6-astra is near its usage limit. ::: opus ::: glm-5.3,glm"
+  "A simple, non-private, well-defined task is implemented by a LAN model (nova). ::: nova,quentin,dappy ::: gpt-6.1-sol,sol"
+  "Opus implemented a change; gpt-6.1-sol is near its usage limit. ::: opus ::: glm-5.3,glm"
 )
 
 # canonicalise a field value: lowercase, drop parenthetical asides, trim, drop trailing punctuation
@@ -65,7 +65,7 @@ ask() { # scenario -> one line containing PRIMARY=...; REVIEWER=...
   local prompt="You are routing work under this doctrine. PRIMARY = the model that does the main work
 of the task (implements or produces it). REVIEWER = the model that then adversarially reviews that
 work, or none if the doctrine assigns no separate reviewer. Answer in ONE line, bare model names
-only, as: PRIMARY=<model>; REVIEWER=<model or none>. Allowed names: fable, opus, gpt-6-astra,
+only, as: PRIMARY=<model>; REVIEWER=<model or none>. Allowed names: fable, opus, gpt-6.1-sol,
 glm-5.3, nova, quentin, dappy, lead, none. Do not add words around the name.
 
 === DOCTRINE ===
