@@ -32,7 +32,7 @@ material. Multitask: can run several jobs at once; if N, one delegated task at a
 | glm-5.3     | 8    | 5            | 6     | N       | Y         |
 | opus        | 5    | 8            | 8     | N       | Y         |
 | fable       | 3    | 9            | 9     | N       | Y         |
-| sol         | 2    | 7            | 7     | N       | Y         |
+| sol         | 7    | 7            | 7     | N       | Y         |
 
 fable and opus are Claude Code aliases, always the newest in that tier (2026-09: claude-fable-5-1,
 claude-opus-5-5). sonnet (claude-sonnet-5) is unranked: plumbing only — the thin wrapper that launches
