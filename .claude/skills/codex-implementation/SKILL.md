@@ -1,13 +1,13 @@
 ---
 name: codex-implementation
-description: Ask Codex CLI (gpt-6.1-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how gpt-6.1-sol is invoked for implementation work. It is NOT the default implementer — an opus subagent is; use this when opus is limited out or unavailable (the implementation chain opus → gpt-6.1-sol → glm-5.3), when the user asks Claude to have Codex or gpt-6.1-sol implement something, or when the change needs machine-level access outside the repo that sol is already authorized for.
+description: Ask Codex CLI (sol, model gpt-6.1-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how sol is invoked for implementation work. It is NOT the default implementer — an opus subagent is; use this when opus is limited out or unavailable (the implementation chain opus → sol → glm-5.3), when the user asks Claude to have Codex or sol implement something, or when the change needs machine-level access outside the repo that sol is already authorized for.
 ---
 
 # Codex Implementation
 
 Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split: Claude (fable) specifies, plans, orchestrates, and reviews; opus normally implements, and sol steps in here as the second link of the implementation chain. Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
 
-Implementation defaults to an opus subagent (`model: 'opus'`), not here; come here when opus is limited out (the implementation fallback chain in CLAUDE.md: opus → gpt-6.1-sol → glm-5.3) or the user asks for sol, and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
+Implementation defaults to an opus subagent (`model: 'opus'`), not here; come here when opus is limited out (the implementation fallback chain in CLAUDE.md: opus → sol → glm-5.3) or the user asks for sol, and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
 
 ## Workflow
 

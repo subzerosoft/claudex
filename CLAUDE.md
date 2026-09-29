@@ -8,13 +8,13 @@ This file is the decision layer (which model, when). The command shapes and wrap
 actually invoking workers live in skills, loaded on demand so this file stays cheap to carry on every
 request:
 
-- **worker-invocation** skill — how to call gpt-6.1-sol (codex), glm-5.3 and the LAN models
+- **worker-invocation** skill — how to call sol (codex), glm-5.3 and the LAN models
   (opencode) from the main loop, subagents and workflows: exact command shapes, the sonnet wrapper,
   Multitask limits, labels, isolation, budget. Every `opencode run` needs `--auto` and `< /dev/null`
   or it hangs — the skill explains why; never omit them.
 - **private-lane** skill — how to run a task on the local models without private material reaching
   Anthropic: redirect stdout, report-to-file, scrubbing, local cross-review.
-- **codex-implementation / codex-computer-use / codex-review** skills — the three gpt-6.1-sol
+- **codex-implementation / codex-computer-use / codex-review** skills — the three sol
   use-cases, with the `codex exec` / `codex review` command shapes.
 
 ## The models
@@ -32,12 +32,13 @@ material. Multitask: can run several jobs at once; if N, one delegated task at a
 | glm-5.3     | 8    | 5            | 6     | N       | Y         |
 | opus        | 5    | 8            | 8     | N       | Y         |
 | fable       | 3    | 9            | 9     | N       | Y         |
-| gpt-6.1-sol | 2    | 7            | 7     | N       | Y         |
+| sol         | 2    | 7            | 7     | N       | Y         |
 
 fable and opus are Claude Code aliases, always the newest in that tier (2026-09: claude-fable-5-1,
 claude-opus-5-5). sonnet (claude-sonnet-5) is unranked: plumbing only — the thin wrapper that launches
-CLI-only models. gpt-6.1-sol is the codex model name; glm-5.3 is opencode's `ollama/glm-5.3:cloud` —
-its `:cloud` tag runs inference on ollama.com, hence Private N despite the local Ollama daemon.
+CLI-only models. sol is the routing alias for the codex model `gpt-6.1-sol`, used everywhere here;
+glm-5.3 is opencode's `ollama/glm-5.3:cloud` — its `:cloud` tag runs inference on ollama.com, hence
+Private N despite the local Ollama daemon.
 
 nova, quentin and dappy are models on my LAN, reached through opencode like glm-5.3. The alias is the
 routing name used here; the opencode provider id is the machine name:
@@ -75,7 +76,7 @@ By cognitive role:
   first-pass bug-finding, as `model: 'opus'` subagents at high effort. Non-trivial implementation
   defaults to opus; fable edits directly only when delegation overhead would exceed the task. Also
   becomes the lead when fable is limited out.
-- **gpt-6.1-sol — adversarial reviewer and computer use**: attacks everyone else's implementation
+- **sol — adversarial reviewer and computer use**: attacks everyone else's implementation
   after it lands (`codex review`), alongside fable's own review, and drives browsers/simulators
   (computer use). Second in the implementation chain when opus is unavailable. Reached via
   `codex exec` / `codex review` (the codex skills).
@@ -110,7 +111,7 @@ against the spec and the diff, and an adversarial pass by a model that did *not*
 judged by which model produced it:
 
 - anyone else wrote it and the task is not private (opus by default, glm-5.3, a LAN model on ordinary
-  non-private work, or fable/opus editing directly) → gpt-6.1-sol reviews it (`codex review`, the
+  non-private work, or fable/opus editing directly) → sol reviews it (`codex review`, the
   codex-review skill), prompted to attack, and the lead reviews it too; the lead verifies sol's
   findings against the code before acting. If sol is busy or near a limit, glm-5.3 may do this pass
   instead — unless glm wrote the code, in which case pick another model that did not (sol, or the
@@ -120,7 +121,7 @@ judged by which model produced it:
   and glm-5.3 takes the adversarial pass; no `codex review`, because that is sol grading its own work.
 - private-lane work (judged by the task's privacy trigger, not by which model wrote it) → a different
   local model reviews it; neither the lead nor sol sees the diff (see the private-lane skill).
-- a plan or spec that warrants an adversarial pass (authored by the lead) → gpt-6.1-sol reviews it, or
+- a plan or spec that warrants an adversarial pass (authored by the lead) → sol reviews it, or
   glm-5.3 if sol is unavailable; the lead still owns the verdict.
 - mixed authorship → partition by author: the non-sol hunks go to `codex review`, sol's own hunks
   to glm-5.3, and the lead reviews all of it; if inseparable, glm-5.3 attacks the whole diff (or, if
@@ -149,15 +150,15 @@ do not open Claude Code on the project — run opencode against dappy directly.
 
 Drop to the next entry rather than blocking, and say which model actually did the work:
 
-- Lead / orchestration / verdict: fable → opus → gpt-6.1-sol. I switch the main-loop model myself —
+- Lead / orchestration / verdict: fable → opus → sol. I switch the main-loop model myself —
   Claude cannot change the model it runs on, so this line is a note to me. When sol ends up as lead
   (fable and opus both spent), it runs orchestration, implementation and review itself: the one
   degraded mode where self-review is knowingly allowed.
-- Implementation / testing: opus → gpt-6.1-sol → glm-5.3. Claude walks this one itself — when a worker
+- Implementation / testing: opus → sol → glm-5.3. Claude walks this one itself — when a worker
   comes back limited out, drop to the next and name who did the work.
-- Computer use: gpt-6.1-sol → opus (a subagent driving it). glm and the LAN models are not
+- Computer use: sol → opus (a subagent driving it). glm and the LAN models are not
   computer-use options.
-- Adversarial review: gpt-6.1-sol → glm-5.3 (when sol is busy or limited) → the lead's own read,
+- Adversarial review: sol → glm-5.3 (when sol is busy or limited) → the lead's own read,
   but only when the lead's model did not write the code. The lead's own review runs regardless; this
   chain only replaces sol's pass.
 - Private-lane implementation: dappy → nova/quentin → me. Never a Private N model, whatever the limit.
