@@ -5,9 +5,9 @@ description: How to execute a task on the local models (nova/quentin/dappy) with
 
 # Running the private lane
 
-When a task is private (see the trigger and the guarantee in `~/.claude/CLAUDE.md`), only the Private
-Y models — nova, quentin, dappy — may touch the material, and the lead must never let raw private
-content enter the Claude conversation. This skill is the execution procedure that makes that true.
+When a task is private (the triggers are in `~/.claude/CLAUDE.md`), only the Private Y models —
+nova, quentin, dappy — may touch the material, and the lead must never let raw private content
+enter the Claude conversation. That is the guarantee; this skill is the procedure that makes it true.
 
 ## Why raw stdout is the hazard
 
@@ -46,9 +46,9 @@ not even a preview.
   never promote it out of the lane (dappy → nova/quentin → me, never a Private N model).
 - Computer use: none of the local models are set up for it, so there is no private computer-use
   option — ask me rather than routing to sol or opus.
-- The haiku wrapper, if one is used to launch the worker in a workflow, is Anthropic-hosted like the
-  lead: it gets the abstract task and relays the worker's report file, never the private files, the
-  diff, or the raw stdout.
+- Any Claude subagent or haiku wrapper used in the lane is Anthropic-hosted like the lead: it gets
+  the abstract task and relays the worker's report file, never the private files, the diff, or the
+  raw stdout. The lead specifies in the abstract and judges sanitised reports only.
 
 ## What this buys, honestly
 

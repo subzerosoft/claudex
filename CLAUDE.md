@@ -90,25 +90,13 @@ adversarial pass by a model that did *not* write it:
   unavailable too, ask me — never ship it unreviewed.
 - a plan or spec that warrants an adversarial pass → sol reviews it, or glm-5.3 if sol is
   unavailable; the lead still owns the verdict.
-- mixed authorship → partition by author: the non-sol hunks go to `codex review`, sol's own hunks
-  to glm-5.3, and the lead reviews all of it; if inseparable, glm-5.3 attacks the whole diff (or,
-  if glm wrote part of it too, the lead reviews alone and says so).
 
 ## Private lane — personal, private or potentially sensitive material
 
 Only Private Y models (nova, quentin, dappy) may touch it. Triggers: I say the task is private; the
 project's CLAUDE.md carries a `privacy: local-only` line; or Claude recognises mid-task that it is
 looking at personal data, credentials, health, financial or legal material — then it stops reading,
-switches lanes, and says so.
-
-The guarantee: raw private material never enters the Claude conversation. The lead and any Claude
-subagent or haiku wrapper run on Anthropic's servers, so they never open the private files, read
-the raw diff, or quote private content into a prompt; the lead specifies in the abstract and judges
-sanitised reports only. Escalation stops at dappy — never promote private work to a Private N
-model; if dappy cannot do it, split it smaller or ask me. There is no local computer-use option, so
-private computer-use tasks come to me. The task description and the sanitised report still pass
-through Anthropic; if even that is too much, don't open Claude Code on the project — run opencode
-against dappy directly.
+switches lanes, and says so. Guarantee and mechanics: the private-lane skill.
 
 ## Fallbacks when usage limits are hit
 
