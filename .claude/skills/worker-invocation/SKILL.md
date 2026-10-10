@@ -37,12 +37,30 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   `http://localhost:11434/v1`, which relays `:cloud` models to ollama.com). opencode gives it a real
   tool loop (edits, commands). For a one-off raw completion, `ollama run glm-5.3:cloud "<prompt>"`
   also works but has no agentic loop (and is not on the permission allowlist, so it prompts).
-- **nova, quentin, dappy** use the same opencode CLI with the model ids from the alias table in
-  CLAUDE.md: `opencode run --auto -m spark2/qwen3.8-27b "<prompt>" < /dev/null` (likewise
-  `spark1/qwen3.8-27b` and `studio/deepseek-v4.1-flash`; dappy's previous model stays configured as
-  `studio-qwen/Qwen/Qwen3.8-Flash-Next-Q8_0` for reverting). Providers, hosts and context limits
-  live in `~/.config/opencode/opencode.jsonc`, where `share` is disabled so opencode never uploads a
-  session.
+- **nova, quentin, dappy** use the same opencode CLI with the model ids in the LAN table below:
+  `opencode run --auto -m spark2/qwen3.8-27b "<prompt>" < /dev/null`. Providers, hosts and context
+  limits live in `~/.config/opencode/opencode.jsonc`, where `share` is disabled so opencode never
+  uploads a session.
+
+## The LAN hosts
+
+The alias is the routing name used in CLAUDE.md; the opencode provider id is the machine name:
+
+| alias   | opencode model id            | host                        | serving                                   |
+| ------- | ---------------------------- | --------------------------- | ----------------------------------------- |
+| nova    | `spark1/qwen3.8-27b`         | spark1 · 192.168.1.44:8000  | vLLM, 262k context, DFlash2 k=7           |
+| quentin | `spark2/qwen3.8-27b`         | spark2 · 192.168.1.113:8000 | vLLM, 262k context, DFlash2 k=7           |
+| dappy   | `studio/deepseek-v4.1-flash` | studio · 192.168.1.178:8000 | ds4 (Metal), 1M context, thinking, images |
+
+nova and quentin are the same model on identically configured twins — pick whichever is idle. dappy
+is the bigger local model: the private lane's implementer, reviewer and escalation ceiling. All three
+are Private Y, which constrains what the *lead* may see, not just where inference runs.
+
+dappy fallback — the model it ran before 2026-09-18, kept configured so it can be reverted:
+`studio-qwen/Qwen/Qwen3.8-Flash-Next-Q8_0` on studio · 192.168.1.178:8080, llama.cpp, 256k context
+per slot (the one provider id that is not a bare machine name). It is only reachable while llama.cpp
+is running on :8080. To revert, restart llama.cpp and swap this id back into the dappy row above; the
+opencode config already carries both.
 
 ## Two load-bearing parts of every `opencode run`
 
