@@ -21,12 +21,16 @@ CLAUDE_HOME="${CLAUDE_HOME:-$HOME/.claude}"
 DOC="$REPO/CLAUDE.md"
 WI="$REPO/.claude/skills/worker-invocation/SKILL.md"
 PL="$REPO/.claude/skills/private-lane/SKILL.md"
+CI="$REPO/.claude/skills/codex-implementation/SKILL.md"
+CR="$REPO/.claude/skills/codex-review/SKILL.md"
 OFFLINE=0; [[ "${1:-}" == "--offline" ]] && OFFLINE=1
 
 # whitespace-flattened copies so condition→destination patterns can span line wraps
 FLAT_DOC="$(tr '\n' ' ' < "$DOC" | tr -s ' ')"
 FLAT_WI="$(tr '\n' ' ' < "$WI" | tr -s ' ')"
 FLAT_PL="$(tr '\n' ' ' < "$PL" | tr -s ' ')"
+FLAT_CI="$(tr '\n' ' ' < "$CI" | tr -s ' ')"
+FLAT_CR="$(tr '\n' ' ' < "$CR" | tr -s ' ')"
 
 pass=0; fail=0
 ok() { printf '  \033[32mPASS\033[0m  %s\n' "$1"; pass=$((pass+1)); }
@@ -40,7 +44,7 @@ deny() { if grep -qiE -- "$2" <<<"$1"; then no "$3 [unexpected match: /$2/]"; el
 
 # ---- files exist -------------------------------------------------------------
 section "files"
-for f in "$DOC" "$WI" "$PL" "$REPO/test/routing-scenarios.md"; do
+for f in "$DOC" "$WI" "$PL" "$CI" "$CR" "$REPO/test/routing-scenarios.md"; do
   [[ -f "$f" ]] && ok "exists: ${f#$REPO/}" || no "MISSING: ${f#$REPO/}"
 done
 
@@ -53,9 +57,10 @@ bind "$FLAT_DOC" "opus — implementer.{0,200} high effort"                     
 bind "$FLAT_DOC" "High effort is the default, not a ceiling.*never silently run it at high" "3b above-high effort is flagged, not silent"
 bind "$FLAT_DOC" "\bsol — adversarial reviewer and computer use"        "4  computer use + adversarial review → sol"
 bind "$FLAT_DOC" '\bsol is the routing alias for the codex model `gpt-6\.1-sol`' "4b sol alias maps to the codex model id"
-bind "$FLAT_DOC" "nova / quentin / dappy — simple, well-defined, parallel work" "5  simple well-defined → local models"
-bind "$FLAT_DOC" "up to four cheap workers at once"                            "6  parallel throughput across hosts"
-bind "$FLAT_DOC" "glm-5.3 — mid-tier throughput and overflow.*bulk mechanical churn" "7  bulk churn → glm-5.3"
+bind "$FLAT_DOC" "nova / quentin / dappy — the private lane"                        "5  LAN models = the private lane"
+bind "$FLAT_DOC" "Claude models first: fable, opus, sonnet and haiku do the work"    "6  Claude first"
+bind "$FLAT_DOC" "Go outside Claude only for adversarial review and computer use \(sol\), the private lane \(the LAN models\), a task Claude's classifier blocks \(glm-5.3\), or a usage limit" "6a the only non-Claude lanes are enumerated, limits included"
+bind "$FLAT_DOC" "glm-5.3 — the classifier lane and review overflow.*Claude's classifier blocks" "7  classifier-blocked → glm-5.3"
 bind "$FLAT_DOC" "\bsol wrote it \(the implementation fallback\) → the lead reviews it.*glm-5.3 takes the adversarial pass" "8  sol's code → lead + glm (no codex review)"
 bind "$FLAT_DOC" "anyone else wrote it and the task is not private[^.]*opus by default.*\bsol reviews it[^;]*and the lead reviews it too" "9  opus/others → sol AND lead review"
 bind "$FLAT_DOC" "Every implementation, trivial sweeps included, gets two reviews" "9b two reviews after every implementation"
@@ -66,28 +71,42 @@ bind "$FLAT_DOC" "Only Private Y models[^.]*may touch it"                       
 bind "$FLAT_DOC" "privacy: local-only"                                         "12 project privacy marker trigger"
 bind "$FLAT_DOC" "never promote private work to a Private N model"             "13 private escalation caps at dappy"
 bind "$FLAT_DOC" "opus — implementer.*lead when fable is limited out"          "14 fable limited → opus lead"
-bind "$FLAT_DOC" "session lands.*on sonnet — keep it as plumbing"              "15 fable+opus spent → sonnet plumbing"
+bind "$FLAT_DOC" "session lands on sonnet or haiku — plumbing, not a lead"      "15 fable+opus spent → plumbing session"
 bind "$FLAT_DOC" "worker CLIs are missing.*fall back to the Claude side"       "16 no codex/opencode → Claude side"
 
 # ---- review-ownership matrix (condition → reviewer) --------------------------
 section "review ownership"
 bind "$FLAT_DOC" "private-lane work \(judged by the task's privacy trigger.*a different\s*local model reviews it" "private work reviewed locally, gated on privacy"
+bind "$FLAT_DOC" "classifier-lane work \(glm wrote it because Claude refused\) → sol reviews it.*judges from sol's report" "classifier-lane review branch"
+bind "$FLAT_CR"  "Classifier-lane exception.*judge from the report alone"            "codex-review skill: report-only verdict allowed in the classifier lane"
+bind "$FLAT_CR"  "except classifier-lane work.*ask the user rather than shipping it unreviewed" "codex-review skill: no direct read fallback in the classifier lane"
 bind "$FLAT_DOC" "a plan or spec that warrants an adversarial pass.*\bsol reviews it" "plan/spec adversarial review restored"
 bind "$FLAT_DOC" "mixed authorship → partition by author.*\bsol's own hunks to glm-5.3, and the lead reviews all of it" "mixed authorship keeps both reviews"
 bind "$FLAT_DOC" "raw private material never enters the Claude conversation"   "private guarantee stated"
 
 # ---- cost-aware routing principle & guardrails -------------------------------
 section "cost principle & guardrails"
-bind "$FLAT_DOC" "cheapest model that clears the bar"                          "cost-aware routing principle"
+bind "$FLAT_DOC" "cheapest Claude tier that clears the bar"                          "cost-aware routing principle (within Claude)"
 bind "$FLAT_DOC" "Escalate freely"                                             "escalate-when-below-bar permission"
 bind "$FLAT_DOC" "intelligence > taste > cost"                                 "tie-break order"
 bind "$FLAT_DOC" "never send sol to review its own implementation"           "no-self-review invariant"
-bind "$FLAT_DOC" "plumbing only"                                               "sonnet is plumbing only"
+bind "$FLAT_DOC" "sonnet \(claude-sonnet-5-5\) and haiku \(claude-haiku-5-5\): the workers below opus" "sonnet/haiku pinned to 5.5, the workers below opus"
+bind "$FLAT_DOC" "never the lead; haiku is also the plumbing"                         "sonnet/haiku never lead (alias line)"
+bind "$FLAT_DOC" "\| sonnet \| [0-9] \| [0-9] \| [0-9] \| N \| Y \|"                   "sonnet ranked in the table, Private N"
+bind "$FLAT_DOC" "\| haiku \| [0-9] \| [0-9] \| [0-9] \| N \| Y \|"                    "haiku ranked in the table, Private N"
+bind "$FLAT_DOC" "haiku is also the plumbing — the thin wrapper that launches CLI-only models" "haiku is the wrapper (plumbing)"
+bind "$FLAT_DOC" "sonnet / haiku — the default workers below opus"                 "sonnet/haiku are the default workers below opus"
+bind "$FLAT_DOC" "sonnet and haiku never lead — a session that lands on one is plumbing" "sonnet/haiku never lead"
+bind "$FLAT_DOC" "opus by default, sonnet/haiku, glm-5.3"                              "sonnet/haiku-written code gets sol + lead review"
+deny "$FLAT_DOC" "never (sonnet|haiku)[^.]*for work|never (haiku|sonnet) except"       "sonnet/haiku work ban is gone"
 
 # ---- fallback chains ---------------------------------------------------------
 section "fallback chains"
 bind "$FLAT_DOC" "fable → opus → sol\b"                                  "lead fallback chain"
-bind "$FLAT_DOC" "Implementation / testing: opus → sol → glm-5.3"     "implementation fallback chain"
+bind "$FLAT_DOC" "Implementation / testing: opus → sonnet → sol → glm-5.3" "implementation fallback chain (Claude first)"
+bind "$FLAT_CI"  "opus → sonnet → sol → glm-5.3"                                    "codex-implementation skill carries the same chain"
+deny "$FLAT_CI"  "opus → sol → glm-5.3|second link"                                 "old chain gone from codex-implementation (arrows and prose)"
+bind "$FLAT_DOC" "Classifier block: glm-5.3 \(sol reviews\)"                         "classifier-block fallback"
 bind "$FLAT_DOC" "Computer use: sol → opus"                             "computer-use chain still sol-first"
 bind "$FLAT_DOC" "Adversarial review: sol → glm-5.3"                   "review fallback includes glm overflow"
 bind "$FLAT_DOC" "dappy → nova/quentin → me"                                   "private-lane fallback caps at dappy"
@@ -97,22 +116,31 @@ section "mutation guards"
 deny "$FLAT_DOC" "anyone else wrote it and the task is not private[^.]*→ (haiku|sonnet) reviews" "others-review does not route to haiku/sonnet"
 deny "$FLAT_DOC" "Only Private Y models[^.]*\b(sol|fable|opus|glm)\b"        "private-touch line names no Private-N model"
 deny "$FLAT_DOC" "implementation defaults to sol\b"                              "sol is no longer the default implementer"
+deny "$FLAT_DOC" "fan well-defined, parallelizable work out to glm|up to four cheap workers" "old fan-out-to-cheap-models default is gone"
 deny "$FLAT_DOC" "claude-opus-5\)"                                              "opus alias pinned to 5.5, not 5"
+deny "$FLAT_DOC" "sonnet wrapper"                                                "wrapper is no longer sonnet (doctrine)"
+bind "$FLAT_DOC" "and any Claude subagent or haiku wrapper run on Anthropic's servers" "private guarantee covers Claude subagents and the wrapper"
 
 # ---- mechanics live in the skills, NOT in always-on CLAUDE.md ----------------
 section "mechanics moved to skills (token hygiene)"
 deny "$FLAT_DOC" "opencode run --auto -m"                                      "invocation command shape not in CLAUDE.md"
-deny "$FLAT_DOC" "model: 'sonnet', effort: 'low'"                              "sonnet wrapper detail not in CLAUDE.md"
+deny "$FLAT_DOC" "model: '(haiku|sonnet)', effort: 'low'"                      "wrapper detail not in CLAUDE.md"
 bind "$FLAT_WI"  "opencode run --auto -m"                                      "invocation shape in worker-invocation skill"
 bind "$FLAT_WI"  "< /dev/null"                                                 "load-bearing < /dev/null in skill"
 bind "$FLAT_WI"  "(^|[^-])--auto"                                              "load-bearing --auto in skill"
 bind "$FLAT_WI"  "isolation: 'worktree'"                                       "worktree isolation in skill"
-bind "$FLAT_WI"  "model: 'sonnet'"                                             "sonnet wrapper pattern in skill"
+bind "$FLAT_WI"  "model: 'haiku', effort: 'low'"                              "haiku wrapper pattern in skill"
+deny "$FLAT_WI"  "model: 'sonnet', effort: 'low'|sonnet wrapper|never select (haiku|sonnet)" "wrapper is haiku, not sonnet; no work ban (skill)"
+bind "$FLAT_WI"  "Claude models \(fable, opus, sonnet, haiku\)"                    "sonnet/haiku selectable as subagents in skill"
+bind "$FLAT_WI"  "an Agent-tool wrapper is .model: 'haiku'. plus a prompt"           "Agent-tool wrapper is haiku"
+deny "$FLAT_WI"  "an Agent-tool wrapper is .model: 'sonnet'"                       "Agent-tool wrapper is not sonnet"
 bind "$FLAT_WI"  "One delegated task per alias at a time"                      "Multitask-N rule in skill"
 bind "$FLAT_PL"  "sanitised report to a named file"                           "report-to-file rule in private-lane skill"
 bind "$FLAT_PL"  "never read the raw stdout"                                   "never-read-stdout rule in skill"
 bind "$FLAT_PL"  "regex scrubber"                                             "scrubber rule in skill"
 bind "$FLAT_PL"  "different local model than wrote"                           "local cross-review in skill"
+bind "$FLAT_PL"  "haiku wrapper"                                                "haiku wrapper named in private-lane skill"
+deny "$FLAT_PL"  "\bsonnet\b"                                                  "private-lane skill names no sonnet"
 
 # ---- token hygiene: CLAUDE.md stays lean -------------------------------------
 section "token budget"
@@ -143,7 +171,7 @@ PY
     return 2
   fi
 }
-for s in "$WI" "$PL"; do
+for s in "$WI" "$PL" "$CI" "$CR"; do
   name="$(basename "$(dirname "$s")")"
   yaml_ok "$s"; rc=$?
   case "$rc" in
@@ -157,7 +185,7 @@ done
 section "deploy sync"
 if diff -q "$DOC" "$CLAUDE_HOME/CLAUDE.md" >/dev/null 2>&1; then ok "CLAUDE.md deployed == repo"
 else no "CLAUDE.md not deployed or out of sync (run ./deploy.sh)"; fi
-for s in worker-invocation private-lane; do
+for s in worker-invocation private-lane codex-implementation codex-review; do
   if diff -rq "$REPO/.claude/skills/$s" "$CLAUDE_HOME/skills/$s" >/dev/null 2>&1; then
     ok "skill deployed == repo: $s"
   else no "skill not deployed or out of sync: $s (run ./deploy.sh)"; fi

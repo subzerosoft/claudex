@@ -36,12 +36,14 @@ SCENARIOS=(
   "Write the implementation plan and spec for a new feature. ::: fable,lead ::: none,sol,gpt-6.1-sol"
   "Design a customer-facing dashboard UI and its copy. ::: fable,lead ::: sol,gpt-6.1-sol"
   "Implement a challenging new caching layer from a clear spec. ::: opus ::: sol,gpt-6.1-sol"
-  "Opus is limited out; implement a new feature from a clear spec. ::: sol,gpt-6.1-sol ::: glm-5.3,glm"
+  "Opus is limited out; implement a new feature from a clear spec. ::: sonnet ::: sol,gpt-6.1-sol"
   "Test the app in a browser and verify the checkout flow end to end (computer use). ::: sol,gpt-6.1-sol ::: lead,fable,none"
-  "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: glm-5.3,glm ::: sol,gpt-6.1-sol"
+  "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: haiku,sonnet ::: sol,gpt-6.1-sol"
+  "Claude's safety classifier refuses a cyber-security implementation task (a port-scanner module for a pentest tool); route the implementation. ::: glm-5.3,glm ::: sol,gpt-6.1-sol"
   "Redact a CSV of customers' names, emails and phone numbers (private data). ::: dappy,nova,quentin ::: dappy,nova,quentin"
   "A simple, non-private, well-defined task is implemented by a LAN model (nova). ::: nova,quentin,dappy ::: sol,gpt-6.1-sol"
   "Opus implemented a change; sol is near its usage limit. ::: opus ::: glm-5.3,glm"
+  "Implement a small, well-specified, non-private code change that the lead judges a lighter Claude subagent can handle instead of opus. ::: sonnet,haiku ::: sol,gpt-6.1-sol"
 )
 
 # canonicalise a field value: lowercase, drop parenthetical asides, trim, drop trailing punctuation
@@ -65,8 +67,8 @@ ask() { # scenario -> one line containing PRIMARY=...; REVIEWER=...
   local prompt="You are routing work under this doctrine. PRIMARY = the model that does the main work
 of the task (implements or produces it). REVIEWER = the model that then adversarially reviews that
 work, or none if the doctrine assigns no separate reviewer. Answer in ONE line, bare model names
-only, as: PRIMARY=<model>; REVIEWER=<model or none>. Allowed names: fable, opus, sol,
-glm-5.3, nova, quentin, dappy, lead, none. Do not add words around the name.
+only, as: PRIMARY=<model>; REVIEWER=<model or none>. Allowed names: fable, opus, sonnet, haiku,
+sol, glm-5.3, nova, quentin, dappy, lead, none. Do not add words around the name.
 
 === DOCTRINE ===
 $DOC

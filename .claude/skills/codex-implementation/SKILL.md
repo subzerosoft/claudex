@@ -1,13 +1,13 @@
 ---
 name: codex-implementation
-description: Ask Codex CLI (sol, model gpt-6.1-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how sol is invoked for implementation work. It is NOT the default implementer — an opus subagent is; use this when opus is limited out or unavailable (the implementation chain opus → sol → glm-5.3), when the user asks Claude to have Codex or sol implement something, or when the change needs machine-level access outside the repo that sol is already authorized for.
+description: Ask Codex CLI (sol, model gpt-6.1-sol) to implement scoped code changes in the current repository, then have Claude inspect the resulting diff and verification. This is how sol is invoked for implementation work. It is NOT the default implementer — an opus subagent is; use this when opus and sonnet are limited out or unavailable (the implementation chain opus → sonnet → sol → glm-5.3), when the user asks Claude to have Codex or sol implement something, or when the change needs machine-level access outside the repo that sol is already authorized for.
 ---
 
 # Codex Implementation
 
-Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split: Claude (fable) specifies, plans, orchestrates, and reviews; opus normally implements, and sol steps in here as the second link of the implementation chain. Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
+Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split: Claude (fable) specifies, plans, orchestrates, and reviews; opus normally implements, and sol steps in here after sonnet in the implementation chain (opus → sonnet → sol → glm-5.3). Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
 
-Implementation defaults to an opus subagent (`model: 'opus'`), not here; come here when opus is limited out (the implementation fallback chain in CLAUDE.md: opus → sol → glm-5.3) or the user asks for sol, and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
+Implementation defaults to an opus subagent (`model: 'opus'`), not here; come here when opus and sonnet are limited out (the implementation fallback chain in CLAUDE.md: opus → sonnet → sol → glm-5.3) or the user asks for sol, and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
 
 ## Workflow
 
@@ -97,4 +97,4 @@ Report:
 
 Always inspect Codex's diff before telling the user the work is done. Because sol wrote it, the Claude lead (fable, or opus when it is the lead) reviews it: read the diff against the acceptance criteria, check the verification it claims, and attack it yourself. glm-5.3 takes the adversarial pass that sol would normally supply. Do not run codex-review on sol's own edits — that is the model grading its own work. If opus finished what sol started, those edits are not sol's: send them through codex-review, scoped to the files or hunks opus wrote. Revert only Codex-created mistakes when you are sure they are not user changes. If Codex leaves the repo in a worse state or changes unrelated files, stop and report the issue with the diff summary.
 
-If `codex` is not installed or the command fails, report the error and drop to the highest implementer still available: an opus subagent if you came here for a reason other than opus being limited out, otherwise glm-5.3 (or implement directly when the change is small). Say which model did the work.
+If `codex` is not installed or the command fails, report the error and drop to the highest implementer still available: an opus or sonnet subagent if either is still available, otherwise glm-5.3 (or implement directly when the change is small). Say which model did the work.

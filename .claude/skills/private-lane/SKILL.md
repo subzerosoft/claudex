@@ -14,7 +14,7 @@ content enter the Claude conversation. This skill is the execution procedure tha
 `opencode run`'s stdout echoes the worker's tool calls, including the contents of files it writes and
 diff previews, so raw stdout is never sanitised. Tested 2026-09-13: dappy's own final report was
 clean, but its raw stdout carried eight data rows from a file diff, and a 12-character peek at those
-lines was enough to leak names. So the lead (and any sonnet wrapper) must never read the raw stdout,
+lines was enough to leak names. So the lead (and any haiku wrapper) must never read the raw stdout,
 not even a preview.
 
 ## Procedure
@@ -46,7 +46,7 @@ not even a preview.
   never promote it out of the lane (dappy → nova/quentin → me, never a Private N model).
 - Computer use: none of the local models are set up for it, so there is no private computer-use
   option — ask me rather than routing to sol or opus.
-- The sonnet wrapper, if one is used to launch the worker in a workflow, is Anthropic-hosted like the
+- The haiku wrapper, if one is used to launch the worker in a workflow, is Anthropic-hosted like the
   lead: it gets the abstract task and relays the worker's report file, never the private files, the
   diff, or the raw stdout.
 

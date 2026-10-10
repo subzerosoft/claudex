@@ -64,8 +64,8 @@ Add task-specific context when useful: requirements, risky areas, expected behav
 
 ## Reporting Back
 
-Before relaying a Codex finding, inspect the cited code or diff enough to decide whether the finding is real. In the user-facing response, separate confirmed issues from Codex suggestions you did not verify.
+Before relaying a Codex finding, inspect the cited code or diff enough to decide whether the finding is real. In the user-facing response, separate confirmed issues from Codex suggestions you did not verify. Classifier-lane exception: when the change is glm-5.3's classifier-lane work and Claude's classifier will not let you read the cited code, judge from the report alone, say so, and never present a report-only verdict as verified.
 
 If Codex finds nothing, say that clearly and mention what review target it inspected.
 
-If `codex` is not installed or the command fails, report the error and review the changes directly instead, saying that no independent pass ran.
+If `codex` is not installed or the command fails, report the error and review the changes directly instead, saying that no independent pass ran — except classifier-lane work, which Claude may be unable to read: ask the user rather than shipping it unreviewed.
