@@ -37,10 +37,13 @@ not even a preview.
    reviews what dappy wrote — prompted to attack, not summarise, and writing its findings to its own
    sanitised report file. The lead reads the reviewer's report (scrubbed) and owns the verdict on that
    evidence. If I want to see the diff myself, I review it; the lead never does.
+   When only one local model is up (the sparks offline, dappy alone), there is no in-lane reviewer:
+   say so and leave the review to me — never dappy grading its own work, and never a Private N model.
 
 ## Roles and limits inside the lane
 
-- Implementation: dappy for anything needing judgement, nova/quentin for mechanical work.
+- Implementation: dappy for anything needing judgement, nova/quentin for mechanical work (dappy
+  takes both when the sparks are down — `curl http://<host>/v1/models` shows whether a host is up).
 - Escalation stops at dappy — the standing "rerun with a smarter model" permission does not apply,
   because every smarter model is Private N. If dappy can't do it, split the task smaller or ask me;
   never promote it out of the lane (dappy → nova/quentin → me, never a Private N model).

@@ -31,7 +31,7 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   skills give the command shapes); the haiku wrapper below is only for workflows and parallel
   fan-out. Always pass `-c model_reasoning_effort=...` explicitly —
   `"high"` is the default for Claude-initiated codex runs (don't rely on the CLI's built-in default or
-  on my config.toml, which sets xhigh for my own interactive use). That default is not a mandate:
+  on my config.toml, whose value is set for my own interactive use and changes). That default is not a mandate:
   pick a level to fit the task. The ladder is low/medium/high/xhigh/max/ultra — medium for trivial
   mechanical edits, xhigh/max for the hardest reviews or diagnoses.
 - **glm** (opencode model `ollama/glm-5.3:cloud`) runs through the opencode CLI:

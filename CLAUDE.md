@@ -5,7 +5,7 @@ steers, workers execute, and premium usage goes only where it earns its keep. Th
 *which model*; the mechanics live in skills loaded on demand: **worker-invocation** (command shapes,
 the haiku wrapper, LAN hosts, Multitask limits — every `opencode run` needs `--auto` and `< /dev/null`
 or it hangs), **private-lane** (running local models without private material reaching Anthropic),
-and **codex-implementation / codex-computer-use / codex-review** (the three codex use-cases).
+and **codex-implementation / codex-computer-use / codex-review**.
 
 ## The models
 
@@ -49,12 +49,10 @@ classifier blocks (glm), or a usage limit that has spent the Claude tiers (fallb
 - **sonnet / haiku — the default workers below opus**: scoped implementation or exploration to
   sonnet, cheap fan-out (searches, reads, summaries, mechanical sweeps) to haiku. haiku is also the
   plumbing: the thin wrapper that launches the CLI-only models. Neither sonnet nor haiku ever leads.
-- **astra — adversarial reviewer**: attacks everyone else's implementation once it lands
-  (`codex review`). Implements only as an escalation: opus is out and the task is beyond sonnet
-  and sol.
+- **astra — adversarial reviewer**: attacks everyone else's implementation once it lands.
+  Implements only as an escalation: opus is out and the task is beyond sonnet and sol.
 - **sol — computer use and review overflow**: drives browsers and simulators, and takes the
-  adversarial pass when astra is busy, near a limit, or wrote the code. Next in the implementation
-  chain after sonnet.
+  adversarial pass when astra is busy, near a limit, or wrote the code.
 - **glm — the classifier lane and review overflow**: work Claude's classifier blocks (e.g.
   cyber-security tasks), specified by the lead in the abstract; and the adversarial reviewer when
   neither astra nor sol can take the pass. Not a default for ordinary work.
@@ -85,12 +83,14 @@ adversarial pass by a model that did *not* write it:
   never the author. When opus is both lead and implementer, the lead's read is not independent, so
   the non-author pass must run.
 - astra wrote it (an escalation) → the lead reviews it and sol takes the adversarial pass, glm if
-  sol is limited; never astra grading its own work.
+  sol is limited.
 - private-lane work (judged by the task's privacy trigger, not the author) → a different local
-  model reviews it; neither the lead nor a codex model sees the diff.
+  model reviews it, or I do if only one is up; neither the lead nor a codex model sees the diff.
 - classifier-lane work (glm wrote it because Claude refused) → astra reviews it, sol if astra is
   limited; the lead reviews what the classifier lets it read and otherwise judges from that report,
   saying so. If neither is available, ask me — never ship it unreviewed.
+- a computer-use run → evidence, not an implementation: the lead judges it, with no adversarial
+  pass; any edits it makes are reviewed as sol's.
 - a plan or spec that warrants an adversarial pass → astra reviews it — sol, then glm, if astra
   is unavailable; the lead still owns the verdict.
 
@@ -106,9 +106,8 @@ switches lanes, and says so. Guarantee and mechanics: the private-lane skill.
 Drop to the next entry rather than blocking, and say which model actually did the work:
 
 - Lead / orchestration / verdict: fable → opus → astra → sol. I switch the main-loop model myself.
-  When a codex model leads (fable and opus both spent), it implements too and the other one
-  reviews; with only one left it reviews itself: the one degraded mode where self-review is
-  knowingly allowed.
+  When a codex model leads, it implements too and the other one reviews; with only one left it
+  reviews itself: the one degraded mode where self-review is knowingly allowed.
 - Implementation / testing: opus → sonnet → sol → glm.
 - Computer use: sol → opus (a subagent driving it). glm and the LAN models are not options.
 - Adversarial review: astra → sol → glm (skipping the author) → the lead's own read, only when the

@@ -30,8 +30,13 @@ codex exec \
   --add-dir "$ARTIFACT_DIR" \
   -s danger-full-access \
   -o "$REPORT" \
-  "$(cat "$PROMPT")"
+  "$(cat "$PROMPT")" < /dev/null
 ```
+
+`< /dev/null` is load-bearing, exactly as in codex-implementation: `codex exec` reads stdin to EOF when
+stdin is not a terminal, and the Bash tool hands it a socket that never closes, so without the
+redirect the run idles forever before contacting the model. Always pass it; background the call for
+long runs.
 
 Always pass `-c model_reasoning_effort=...`. Default to `"high"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. medium for simple click-through checks.
 
@@ -49,6 +54,8 @@ Tell Codex:
 - To return pass, fail, or blocked, plus steps performed, observed behavior, screenshot paths, and actionable feedback.
 
 Keep the prompt specific enough that Codex does not need the surrounding Claude conversation.
+
+The run's report is evidence for the lead to judge, not an implementation, so it gets no adversarial pass. Source edits are different: if the prompt allowed them and sol made any, those edits are an implementation sol wrote and get the normal review — astra attacks them through codex-review and the lead reviews them too.
 
 ## Fallback
 

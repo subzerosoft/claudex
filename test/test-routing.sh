@@ -23,6 +23,7 @@ WI="$REPO/.claude/skills/worker-invocation/SKILL.md"
 PL="$REPO/.claude/skills/private-lane/SKILL.md"
 CI="$REPO/.claude/skills/codex-implementation/SKILL.md"
 CR="$REPO/.claude/skills/codex-review/SKILL.md"
+CU="$REPO/.claude/skills/codex-computer-use/SKILL.md"
 OFFLINE=0; [[ "${1:-}" == "--offline" ]] && OFFLINE=1
 
 # whitespace-flattened copies so condition→destination patterns can span line wraps
@@ -31,6 +32,7 @@ FLAT_WI="$(tr '\n' ' ' < "$WI" | tr -s ' ')"
 FLAT_PL="$(tr '\n' ' ' < "$PL" | tr -s ' ')"
 FLAT_CI="$(tr '\n' ' ' < "$CI" | tr -s ' ')"
 FLAT_CR="$(tr '\n' ' ' < "$CR" | tr -s ' ')"
+FLAT_CU="$(tr '\n' ' ' < "$CU" | tr -s ' ')"
 
 pass=0; fail=0
 ok() { printf '  \033[32mPASS\033[0m  %s\n' "$1"; pass=$((pass+1)); }
@@ -44,7 +46,7 @@ deny() { if grep -qiE -- "$2" <<<"$1"; then no "$3 [unexpected match: /$2/]"; el
 
 # ---- files exist -------------------------------------------------------------
 section "files"
-for f in "$DOC" "$WI" "$PL" "$CI" "$CR" "$REPO/test/routing-scenarios.md"; do
+for f in "$DOC" "$WI" "$PL" "$CI" "$CR" "$CU" "$REPO/test/routing-scenarios.md"; do
   [[ -f "$f" ]] && ok "exists: ${f#$REPO/}" || no "MISSING: ${f#$REPO/}"
 done
 
@@ -57,6 +59,9 @@ bind "$FLAT_DOC" "opus — implementer.{0,200} high effort"                     
 bind "$FLAT_DOC" "High effort is the default, not a ceiling.*hard spec or plan.*never silently run it at high" "3b above-high effort is flagged for hard specs AND plans, not silent"
 bind "$FLAT_DOC" "\bastra — adversarial reviewer\*\*: attacks everyone else's implementation" "4  adversarial review → astra"
 bind "$FLAT_DOC" "\bsol — computer use and review overflow\*\*: drives browsers and simulators" "4a computer use → sol"
+bind "$FLAT_DOC" "a computer-use run → evidence, not an implementation: the lead judges it, with no adversarial pass" "4g computer-use evidence is judged by the lead, not astra"
+bind "$FLAT_DOC" "with no adversarial pass; any edits it makes are reviewed as sol's" "4h edits made during a computer-use run still get the normal review"
+bind "$FLAT_CU"  "if the prompt allowed them and sol made any, those edits are an implementation sol wrote and get the normal review" "codex-computer-use skill: edits are reviewed as sol's implementation"
 bind "$FLAT_DOC" "\bsol — computer use and review overflow.*takes the adversarial pass when astra is busy, near a limit, or wrote the code" "4c sol is the review overflow behind astra"
 bind "$FLAT_DOC" 'and astra for `gpt-6\.2-astra`'                               "4d astra alias maps to the codex model id"
 bind "$FLAT_DOC" "astra — adversarial reviewer.*Implements only as an escalation: opus is out and the task is beyond sonnet and sol" "4e astra implements only as an escalation"
@@ -68,7 +73,7 @@ bind "$FLAT_DOC" "nova / quentin / dappy — the private lane"                  
 bind "$FLAT_DOC" "Claude models first: fable, opus, sonnet and haiku do the work"    "6  Claude first"
 bind "$FLAT_DOC" "Go outside Claude only for adversarial review \(astra\), computer use \(sol\), the private lane \(the LAN models\), a task Claude's classifier blocks \(glm\), or a usage limit" "6a the only non-Claude lanes are enumerated, limits included"
 bind "$FLAT_DOC" "glm — the classifier lane and review overflow.*Claude's classifier blocks" "7  classifier-blocked → glm"
-bind "$FLAT_DOC" "astra wrote it \(an escalation\) → the lead reviews it and sol takes the adversarial pass, glm if sol is limited; never astra grading its own work" "8  astra's code → lead + sol (never astra)"
+bind "$FLAT_DOC" "astra wrote it \(an escalation\) → the lead reviews it and sol takes the adversarial pass, glm if sol is limited\." "8  astra's code → lead + sol (never astra)"
 bind "$FLAT_DOC" "anyone but astra wrote it and the task is not private[^.]*opus by default.*→ astra reviews it[^;]*and the lead reviews it too" "9  opus/others → astra AND lead review"
 bind "$FLAT_DOC" "anyone but astra wrote it[^→]*sonnet/haiku, sol, glm"         "9d sol-written code is astra's to review"
 bind "$FLAT_DOC" "Every implementation, trivial sweeps included, gets two reviews" "9b two reviews after every implementation"
@@ -99,6 +104,11 @@ deny "$FLAT_CI"  "Do not run codex-review on sol's own edits"                   
 bind "$FLAT_CR"  "if the hunks cannot be separated, glm attacks the whole diff"     "inseparable mixed diff → glm (skill)"
 deny "$FLAT_DOC" "mixed authorship"                                                "mixed-authorship bullet cut from CLAUDE.md"
 bind "$FLAT_PL"  "never let raw private content enter the Claude conversation"      "private guarantee stated (in the skill)"
+bind "$FLAT_DOC" "a different local model reviews it, or I do if only one is up"     "private review falls to the user when one local model is up"
+bind "$FLAT_PL"  "When only one local model is up.*there is no in-lane reviewer: say so and leave the review to me — never dappy grading its own work, and never a Private N model" "private-lane skill: single-model fallback is the user, not self-review"
+bind "$FLAT_CR"  "this skill is the adversarial pass once an implementation has landed, which every implementation gets, trivial sweeps included" "codex-review skill: the pass is not optional for small changes"
+deny "$FLAT_CR"  "Prefer Claude's normal review process for small local checks"       "codex-review skill no longer exempts small changes"
+deny "$FLAT_WI"  "sets xhigh for my own interactive use"                             "worker-invocation skill does not quote a drifting config value"
 deny "$FLAT_DOC" "The guarantee: raw private material"                              "guarantee paragraph cut from CLAUDE.md"
 
 # ---- cost-aware routing principle & guardrails -------------------------------
@@ -149,6 +159,9 @@ bind "$FLAT_WI"  "opencode run --auto -m"                                      "
 bind "$FLAT_WI"  "spark1/qwen3.8-27b.*192\.168\.1\.44"                              "LAN host table in worker-invocation skill"
 deny "$FLAT_DOC" "192\.168\."                                                    "LAN host table not in CLAUDE.md"
 bind "$FLAT_WI"  "< /dev/null"                                                 "load-bearing < /dev/null in skill"
+for pair in "codex-implementation:$FLAT_CI" "codex-computer-use:$FLAT_CU"; do
+  bind "${pair#*:}" '-o "\$REPORT" \\ "\$\(cat "\$PROMPT"\)" < /dev/null' "${pair%%:*} skill: codex exec command redirects stdin from /dev/null"
+done
 bind "$FLAT_WI"  "(^|[^-])--auto"                                              "load-bearing --auto in skill"
 bind "$FLAT_WI"  "isolation: 'worktree'"                                       "worktree isolation in skill"
 bind "$FLAT_WI"  "model: 'haiku', effort: 'low'"                              "haiku wrapper pattern in skill"
@@ -193,7 +206,7 @@ PY
     return 2
   fi
 }
-for s in "$WI" "$PL" "$CI" "$CR"; do
+for s in "$WI" "$PL" "$CI" "$CR" "$CU"; do
   name="$(basename "$(dirname "$s")")"
   yaml_ok "$s"; rc=$?
   case "$rc" in
@@ -207,7 +220,7 @@ done
 section "deploy sync"
 if diff -q "$DOC" "$CLAUDE_HOME/CLAUDE.md" >/dev/null 2>&1; then ok "CLAUDE.md deployed == repo"
 else no "CLAUDE.md not deployed or out of sync (run ./deploy.sh)"; fi
-for s in worker-invocation private-lane codex-implementation codex-review; do
+for s in worker-invocation private-lane codex-implementation codex-review codex-computer-use; do
   if diff -rq "$REPO/.claude/skills/$s" "$CLAUDE_HOME/skills/$s" >/dev/null 2>&1; then
     ok "skill deployed == repo: $s"
   else no "skill not deployed or out of sync: $s (run ./deploy.sh)"; fi
