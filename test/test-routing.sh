@@ -5,7 +5,7 @@
 # and that the plumbing (deploy sync, skill YAML validity, opencode alias resolution) is sound.
 #
 # Assertions bind a CONDITION to its DESTINATION (over a whitespace-flattened copy of the file), so
-# mutating only the routed model — e.g. changing "anyone else wrote it ... -> sol" to
+# mutating only the routed model — e.g. changing "anyone but astra wrote it ... -> astra" to
 # "-> haiku" — fails the test. No model calls; fast. The judgement-level check (a model reads the
 # doctrine and routes each scenario) is eval-routing.sh.
 #
@@ -55,18 +55,26 @@ bind "$FLAT_DOC" "user-facing.*fable's to shape or judge"                      "
 bind "$FLAT_DOC" "opus — implementer.*Non-trivial implementation defaults to opus" "3  hard impl → opus"
 bind "$FLAT_DOC" "opus — implementer.{0,200} high effort"                           "3a opus implements at high effort"
 bind "$FLAT_DOC" "High effort is the default, not a ceiling.*hard spec or plan.*never silently run it at high" "3b above-high effort is flagged for hard specs AND plans, not silent"
-bind "$FLAT_DOC" "\bsol — adversarial reviewer and computer use"        "4  computer use + adversarial review → sol"
-bind "$FLAT_DOC" '\bsol is the routing alias for the codex model `gpt-6\.1-sol`' "4b sol alias maps to the codex model id"
+bind "$FLAT_DOC" "\bastra — adversarial reviewer\*\*: attacks everyone else's implementation" "4  adversarial review → astra"
+bind "$FLAT_DOC" "\bsol — computer use and review overflow\*\*: drives browsers and simulators" "4a computer use → sol"
+bind "$FLAT_DOC" "\bsol — computer use and review overflow.*takes the adversarial pass when astra is busy, near a limit, or wrote the code" "4c sol is the review overflow behind astra"
+bind "$FLAT_DOC" 'and astra for `gpt-6\.2-astra`'                               "4d astra alias maps to the codex model id"
+bind "$FLAT_DOC" "astra — adversarial reviewer.*Implements only as an escalation: opus is out and the task is beyond sonnet and sol" "4e astra implements only as an escalation"
+bind "$FLAT_DOC" "glm — the classifier lane and review overflow.*adversarial reviewer when neither astra nor sol can take the pass" "7a glm is the last review overflow"
+bind "$FLAT_WI"  "sol is the CLI default.*a run with no model override is sol; astra is selected per call" "worker-invocation skill: sol is the codex default, astra per call"
+bind "$FLAT_DOC" "\| astra \| [0-9] \| [0-9] \| [0-9] \| N \| Y \|"             "4f astra ranked in the table, Private N"
+bind "$FLAT_DOC" '\bsol is the routing alias for the codex model `gpt-6\.2-sol`' "4b sol alias maps to the codex model id"
 bind "$FLAT_DOC" "nova / quentin / dappy — the private lane"                        "5  LAN models = the private lane"
 bind "$FLAT_DOC" "Claude models first: fable, opus, sonnet and haiku do the work"    "6  Claude first"
-bind "$FLAT_DOC" "Go outside Claude only for adversarial review and computer use \(sol\), the private lane \(the LAN models\), a task Claude's classifier blocks \(glm-5.3\), or a usage limit" "6a the only non-Claude lanes are enumerated, limits included"
-bind "$FLAT_DOC" "glm-5.3 — the classifier lane and review overflow.*Claude's classifier blocks" "7  classifier-blocked → glm-5.3"
-bind "$FLAT_DOC" "\bsol wrote it \(the implementation fallback\) → the lead reviews it.*glm-5.3 takes the adversarial pass" "8  sol's code → lead + glm (no codex review)"
-bind "$FLAT_DOC" "anyone else wrote it and the task is not private[^.]*opus by default.*\bsol reviews it[^;]*and the lead reviews it too" "9  opus/others → sol AND lead review"
+bind "$FLAT_DOC" "Go outside Claude only for adversarial review \(astra\), computer use \(sol\), the private lane \(the LAN models\), a task Claude's classifier blocks \(glm\), or a usage limit" "6a the only non-Claude lanes are enumerated, limits included"
+bind "$FLAT_DOC" "glm — the classifier lane and review overflow.*Claude's classifier blocks" "7  classifier-blocked → glm"
+bind "$FLAT_DOC" "astra wrote it \(an escalation\) → the lead reviews it and sol takes the adversarial pass, glm if sol is limited; never astra grading its own work" "8  astra's code → lead + sol (never astra)"
+bind "$FLAT_DOC" "anyone but astra wrote it and the task is not private[^.]*opus by default.*→ astra reviews it[^;]*and the lead reviews it too" "9  opus/others → astra AND lead review"
+bind "$FLAT_DOC" "anyone but astra wrote it[^→]*sonnet/haiku, sol, glm"         "9d sol-written code is astra's to review"
 bind "$FLAT_DOC" "Every implementation, trivial sweeps included, gets two reviews" "9b two reviews after every implementation"
-bind "$FLAT_DOC" "opus is both lead and implementer.*non-author pass \(sol, or glm-5.3 when sol is limited\) must run" "9c opus-as-lead still gets a non-author pass"
-bind "$FLAT_DOC" "LAN model on ordinary non-private work.*\bsol reviews it" "9a non-private LAN work → sol reviews"
-bind "$FLAT_DOC" "glm-5.3 may do this pass instead — unless glm wrote the code" "10 overflow reviewer glm, excludes glm-authored"
+bind "$FLAT_DOC" "opus is both lead and implementer, the lead's read is not independent, so the non-author pass must run" "9c opus-as-lead still gets a non-author pass"
+bind "$FLAT_DOC" "LAN model on ordinary non-private work[^→]*→ astra reviews it" "9a non-private LAN work → astra reviews"
+bind "$FLAT_DOC" "If astra is busy or near a limit, sol takes this pass, and glm if sol cannot — never the author" "10 review overflow astra → sol → glm, excludes the author"
 bind "$FLAT_DOC" "Only Private Y models[^.]*may touch it"                        "11 private data → local only"
 bind "$FLAT_DOC" "privacy: local-only"                                         "12 project privacy marker trigger"
 bind "$FLAT_DOC" "Guarantee and mechanics: the private-lane skill"                  "12a private section points to the skill"
@@ -79,12 +87,16 @@ bind "$FLAT_DOC" "worker CLIs are missing.*fall back to the Claude side"       "
 # ---- review-ownership matrix (condition → reviewer) --------------------------
 section "review ownership"
 bind "$FLAT_DOC" "private-lane work \(judged by the task's privacy trigger.*a different\s*local model reviews it" "private work reviewed locally, gated on privacy"
-bind "$FLAT_DOC" "classifier-lane work \(glm wrote it because Claude refused\) → sol reviews it.*judges from sol's report" "classifier-lane review branch"
+bind "$FLAT_DOC" "classifier-lane work \(glm wrote it because Claude refused\) → astra reviews it, sol if astra is limited.*judges from that report" "classifier-lane review branch"
 bind "$FLAT_CR"  "Classifier-lane exception.*judge from the report alone"            "codex-review skill: report-only verdict allowed in the classifier lane"
 bind "$FLAT_CR"  "except classifier-lane work.*ask the user rather than shipping it unreviewed" "codex-review skill: no direct read fallback in the classifier lane"
-bind "$FLAT_DOC" "a plan or spec that warrants an adversarial pass.*\bsol reviews it" "plan/spec adversarial review restored"
-bind "$FLAT_CR"  "a mixed diff is partitioned by author"                            "mixed authorship rule lives in the codex-review skill"
-bind "$FLAT_CR"  "if the hunks cannot be separated, glm-5.3 attacks the whole diff"     "inseparable mixed diff → glm-5.3 (skill)"
+bind "$FLAT_DOC" "a plan or spec that warrants an adversarial pass → astra reviews it — sol, then glm, if astra is unavailable" "plan/spec adversarial review → astra"
+bind "$FLAT_CR"  "a mixed diff is partitioned by author only when the reviewer wrote part of it"                          "mixed authorship rule lives in the codex-review skill"
+bind "$FLAT_CR"  "astra unless astra wrote the code or is busy or near a limit; then it is sol" "codex-review skill: astra reviews by default, sol is the overflow"
+bind "$FLAT_CR"  "A codex model never reviews a diff its own .codex exec. run produced" "codex-review skill: no codex self-review"
+bind "$FLAT_CI"  "astra attacks sol's edits, and sol attacks an astra escalation"   "codex-implementation skill: the other codex model reviews"
+deny "$FLAT_CI"  "Do not run codex-review on sol's own edits"                       "old sol-code-skips-codex-review rule gone from the skill"
+bind "$FLAT_CR"  "if the hunks cannot be separated, glm attacks the whole diff"     "inseparable mixed diff → glm (skill)"
 deny "$FLAT_DOC" "mixed authorship"                                                "mixed-authorship bullet cut from CLAUDE.md"
 bind "$FLAT_PL"  "never let raw private content enter the Claude conversation"      "private guarantee stated (in the skill)"
 deny "$FLAT_DOC" "The guarantee: raw private material"                              "guarantee paragraph cut from CLAUDE.md"
@@ -94,32 +106,36 @@ section "cost principle & guardrails"
 bind "$FLAT_DOC" "cheapest Claude tier that clears the bar"                          "cost-aware routing principle (within Claude)"
 bind "$FLAT_DOC" "Escalate freely"                                             "escalate-when-below-bar permission"
 bind "$FLAT_DOC" "intelligence > taste > cost"                                 "tie-break order"
-bind "$FLAT_DOC" "never send sol to review its own implementation"           "no-self-review invariant"
-bind "$FLAT_DOC" "claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5"  "Claude aliases pinned to the current ids"
+bind "$FLAT_DOC" "never send astra or sol to review its own implementation"  "no-self-review invariant"
+bind "$FLAT_DOC" "claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5"  "Claude aliases pinned to the current ids"
 bind "$FLAT_DOC" "Neither sonnet nor haiku ever leads"                                "sonnet/haiku never lead (both named)"
 bind "$FLAT_DOC" "\| sonnet \| [0-9] \| [0-9] \| [0-9] \| N \| Y \|"                   "sonnet ranked in the table, Private N"
 bind "$FLAT_DOC" "\| haiku \| [0-9] \| [0-9] \| [0-9] \| N \| Y \|"                    "haiku ranked in the table, Private N"
 bind "$FLAT_DOC" "haiku is also the plumbing: the thin wrapper that launches the CLI-only models" "haiku is the wrapper (plumbing)"
 bind "$FLAT_DOC" "sonnet / haiku — the default workers below opus"                 "sonnet/haiku are the default workers below opus"
-bind "$FLAT_DOC" "opus by default, sonnet/haiku, glm-5.3"                              "sonnet/haiku-written code gets sol + lead review"
+bind "$FLAT_DOC" "opus by default, sonnet/haiku, sol, glm"                         "sonnet/haiku-written code gets astra + lead review"
 deny "$FLAT_DOC" "never (sonnet|haiku)[^.]*for work|never (haiku|sonnet) except"       "sonnet/haiku work ban is gone"
 
 # ---- fallback chains ---------------------------------------------------------
 section "fallback chains"
-bind "$FLAT_DOC" "fable → opus → sol\b"                                  "lead fallback chain"
-bind "$FLAT_DOC" "Implementation / testing: opus → sonnet → sol → glm-5.3" "implementation fallback chain (Claude first)"
-bind "$FLAT_CI"  "opus → sonnet → sol → glm-5.3"                                    "codex-implementation skill carries the same chain"
-deny "$FLAT_CI"  "opus → sol → glm-5.3|second link"                                 "old chain gone from codex-implementation (arrows and prose)"
-bind "$FLAT_DOC" "Classifier block: glm-5.3 \(sol reviews\)"                         "classifier-block fallback"
+bind "$FLAT_DOC" "Lead / orchestration / verdict: fable → opus → astra → sol\b"  "lead fallback chain"
+bind "$FLAT_DOC" "When a codex model leads.*the other one reviews; with only one left it reviews itself" "codex lead: the other codex model reviews, self-review only as the last resort"
+bind "$FLAT_DOC" "Implementation / testing: opus → sonnet → sol → glm" "implementation fallback chain (Claude first)"
+bind "$FLAT_CI"  "opus → sonnet → sol → glm"                                    "codex-implementation skill carries the same chain"
+deny "$FLAT_CI"  "opus → sol → glm|second link"                                 "old chain gone from codex-implementation (arrows and prose)"
+bind "$FLAT_DOC" "Classifier block: glm \(astra reviews\)"                       "classifier-block fallback"
 bind "$FLAT_DOC" "Computer use: sol → opus"                             "computer-use chain still sol-first"
-bind "$FLAT_DOC" "Adversarial review: sol → glm-5.3"                   "review fallback includes glm overflow"
+bind "$FLAT_DOC" "Adversarial review: astra → sol → glm \(skipping the author\)" "review fallback astra → sol → glm"
 bind "$FLAT_DOC" "dappy → nova/quentin → me"                                   "private-lane fallback caps at dappy"
 
 # ---- mutation guards: destinations are correct, not just phrases present -----
 section "mutation guards"
-deny "$FLAT_DOC" "anyone else wrote it and the task is not private[^.]*→ (haiku|sonnet) reviews" "others-review does not route to haiku/sonnet"
-deny "$FLAT_DOC" "Only Private Y models[^.]*\b(sol|fable|opus|glm)\b"        "private-touch line names no Private-N model"
-deny "$FLAT_DOC" "implementation defaults to sol\b"                              "sol is no longer the default implementer"
+deny "$FLAT_DOC" "wrote it and the task is not private[^.]*→ (haiku|sonnet|sol|glm|opus) reviews" "others-review routes to astra, nothing else"
+deny "$FLAT_DOC" "- astra wrote it[^.]*→[^.]*astra (reviews|takes)"               "astra never reviews its own code"
+deny "$FLAT_DOC" "glm-[0-9.]+([^0-9.:]|$)"                                       "glm is routed by alias; the version lives only in the opencode id"
+deny "$FLAT_DOC" "sol — adversarial reviewer|\(the three sol use-cases\)"        "sol is no longer the default reviewer"
+deny "$FLAT_DOC" "Only Private Y models[^.]*\b(sol|astra|fable|opus|glm)\b"        "private-touch line names no Private-N model"
+deny "$FLAT_DOC" "implementation defaults to (sol|astra)\b"                      "no codex model is the default implementer"
 deny "$FLAT_DOC" "fan well-defined, parallelizable work out to glm|up to four cheap workers" "old fan-out-to-cheap-models default is gone"
 deny "$FLAT_DOC" "claude-opus-5\)"                                              "opus alias pinned to 5.5, not 5"
 deny "$FLAT_DOC" "sonnet wrapper"                                                "wrapper is no longer sonnet (doctrine)"
@@ -210,9 +226,28 @@ else
   done
 fi
 
-# ---- the sol alias resolves to the codex default model (live) --------------
+# ---- the codex aliases: astra's id matches the skills, sol's is the codex default (live) ----
 section "codex alias resolution"
 SOL_ID="$(grep -oE 'sol is the routing alias for the codex model `[^`]+`' <<<"$FLAT_DOC" | sed -E 's/.*`([^`]+)`/\1/')"
+ASTRA_ID="$(grep -oE 'and astra for `[^`]+`' <<<"$FLAT_DOC" | sed -E 's/.*`([^`]+)`/\1/')"
+if [[ -n "$ASTRA_ID" && "$ASTRA_ID" != "$SOL_ID" ]]; then ok "astra alias is its own codex model id ($ASTRA_ID)"
+else no "astra alias missing from CLAUDE.md or equal to sol's (${ASTRA_ID:-not found})"; fi
+for pair in "codex-review:$CR" "worker-invocation:$WI" "codex-implementation:$CI"; do
+  if [[ -n "$ASTRA_ID" ]] && grep -qF -- "-c model=\"$ASTRA_ID\"" "${pair#*:}"; then ok "${pair%%:*} skill selects astra with -c model=\"$ASTRA_ID\""
+  else no "${pair%%:*} skill does not select astra with -c model=\"${ASTRA_ID:-?}\""; fi
+done
+# the PRIMARY review command (custom prompt on stdin) must select astra, and only the overflow
+# command may run on the CLI default; a count guards against a second, conflicting primary.
+primary_astra="$(grep -cF -- "codex review -c model=\"$ASTRA_ID\" -c model_reasoning_effort=\"high\" - < \"\$PROMPT\"" "$CR")"
+stdin_cmds="$(grep -cE '^codex review .* - < "\$PROMPT"' "$CR")"
+if [[ -n "$ASTRA_ID" && "$primary_astra" -eq 1 && "$stdin_cmds" -eq 2 ]]; then ok "codex-review skill: the primary stdin review command selects astra"
+else no "codex-review skill: primary stdin review command does not select astra (astra=$primary_astra, stdin commands=$stdin_cmds)"; fi
+if grep -qE '^codex review -c model="[^"]*sol' "$CR"; then no "codex-review skill pins a sol model id on a review command"
+else ok "codex-review skill never pins sol by id (sol is the no-override default)"; fi
+bind "$FLAT_CR"  "rerun the pass on sol, then glm — skipping whichever of them wrote the code" "codex-review skill: failure fallback skips the author"
+bind "$FLAT_CR"  "glm takes the pass when neither codex model can, unless glm wrote the code" "codex-review skill: glm never reviews its own code"
+if grep -qE '^codex review -c model_reasoning_effort="high" - < "\$PROMPT"' "$CR"; then ok "codex-review skill keeps the sol (default-model) overflow command"
+else no "codex-review skill lost the sol overflow command"; fi
 CODEX_CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"
 if [[ "$OFFLINE" -eq 1 ]]; then
   printf "  (skipped: --offline)\n"

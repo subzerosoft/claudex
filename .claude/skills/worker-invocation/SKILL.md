@@ -1,6 +1,6 @@
 ---
 name: worker-invocation
-description: How to actually invoke worker models from the main loop, subagents and workflows — sol via the Codex CLI, glm-5.3 and the LAN models (nova/quentin/dappy) via opencode. Exact command shapes, the load-bearing `--auto` and `< /dev/null` flags on every opencode run, timeouts, the haiku wrapper pattern for workflows and the Agent tool, Multitask-N limits, and labels/isolation/budget. Load this before delegating to any worker; the routing decision (which model) lives in CLAUDE.md.
+description: How to actually invoke worker models from the main loop, subagents and workflows — sol and astra via the Codex CLI, glm and the LAN models (nova/quentin/dappy) via opencode. Exact command shapes, the load-bearing `--auto` and `< /dev/null` flags on every opencode run, timeouts, the haiku wrapper pattern for workflows and the Agent tool, Multitask-N limits, and labels/isolation/budget. Load this before delegating to any worker; the routing decision (which model) lives in CLAUDE.md.
 ---
 
 # Invoking worker models
@@ -22,16 +22,19 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   parallel. fable edits files directly only when delegation overhead would exceed the task. sonnet
   and haiku are the default workers below opus — Claude first; the routing call is in CLAUDE.md —
   and haiku at `effort: 'low'` is also the thin wrapper that launches the CLI-only models (below).
-- **sol** (codex model `gpt-6.1-sol`) is only reachable through the Codex CLI — `codex exec` /
-  `codex review` (my `~/.codex/config.toml` defaults to `gpt-6.1-sol`). It is not a selectable
-  subagent model. From the main loop, call `codex exec` / `codex review` directly via Bash (the codex-implementation,
-  codex-computer-use and codex-review skills give the command shapes); the haiku wrapper below is
-  only for workflows and parallel fan-out. Always pass `-c model_reasoning_effort=...` explicitly —
+- **sol and astra** (codex models `gpt-6.2-sol` and `gpt-6.2-astra`) are only reachable through the
+  Codex CLI — `codex exec` / `codex review`. sol is the CLI default (my `~/.codex/config.toml` sets
+  `model = "gpt-6.2-sol"`), so a run with no model override is sol; astra is selected per call with
+  `-c model="gpt-6.2-astra"` (`codex review` has no `-m` flag, and the `-c` form works for
+  `codex exec` too). Neither is a selectable subagent model. From the main loop, call `codex exec` /
+  `codex review` directly via Bash (the codex-implementation, codex-computer-use and codex-review
+  skills give the command shapes); the haiku wrapper below is only for workflows and parallel
+  fan-out. Always pass `-c model_reasoning_effort=...` explicitly —
   `"high"` is the default for Claude-initiated codex runs (don't rely on the CLI's built-in default or
   on my config.toml, which sets xhigh for my own interactive use). That default is not a mandate:
   pick a level to fit the task. The ladder is low/medium/high/xhigh/max/ultra — medium for trivial
   mechanical edits, xhigh/max for the hardest reviews or diagnoses.
-- **glm-5.3** runs through the opencode CLI:
+- **glm** (opencode model `ollama/glm-5.3:cloud`) runs through the opencode CLI:
   `opencode run --auto -m ollama/glm-5.3:cloud "<prompt>" < /dev/null` (provider in
   `~/.config/opencode/opencode.jsonc`, pointing at the local Ollama daemon
   `http://localhost:11434/v1`, which relays `:cloud` models to ollama.com). opencode gives it a real
@@ -64,7 +67,7 @@ opencode config already carries both.
 
 ## Two load-bearing parts of every `opencode run`
 
-For glm-5.3 and the local models alike:
+For glm and the local models alike:
 
 - `< /dev/null` — `opencode run` reads stdin to EOF whenever stdin is not a terminal, and the Bash
   tool hands it a socket that may never close, so without the redirect the run hangs *before it ever
@@ -88,12 +91,12 @@ one job at once). In workflows use `pipeline`/sequential steps per alias, and `i
 when two hosts edit the same repo. A server's own slot count is not a licence to fan out: dappy's
 llama.cpp fallback runs two slots, but those exist so a single `opencode run` can stream its title and
 build turns at once — still one delegated task on the host, never two, whichever engine is serving.
-glm-5.3 is Multitask Y and can take several jobs at once.
+glm is Multitask Y and can take several jobs at once.
 
 ## The haiku wrapper — codex and opencode inside workflows and subagents
 
 The Workflow/Agent `model` parameter only takes Claude models, so a CLI-only worker (sol,
-glm-5.3, or a LAN model) is launched by a thin Claude wrapper:
+astra, glm, or a LAN model) is launched by a thin Claude wrapper:
 
 - Spawn a wrapper agent with `model: 'haiku', effort: 'low'` — pure plumbing; the real work is the
   worker. The wrapper still has to shell-quote the worker's prompt and extract its output, and a
@@ -102,13 +105,15 @@ glm-5.3, or a LAN model) is launched by a thin Claude wrapper:
   (use `schema` on the wrapper to get structured output back).
 - The command it runs:
   - sol: `codex exec -c model_reasoning_effort="high"` (see the codex skills for full shapes).
-  - glm-5.3 / LAN models: `opencode run --auto -m <model id> "<prompt>" < /dev/null` — the
+  - astra: the same codex command plus `-c model="gpt-6.2-astra"` — for review,
+    `codex review -c model="gpt-6.2-astra" -c model_reasoning_effort="high"`.
+  - glm / LAN models: `opencode run --auto -m <model id> "<prompt>" < /dev/null` — the
     `< /dev/null` and `--auto` rules above apply verbatim.
 - `effort`, `label` and `schema` are Workflow `agent()` options; the Agent tool has none of them
   (only `model` and `isolation`), so an Agent-tool wrapper is `model: 'haiku'` plus a prompt,
   inherits the session effort, and carries the worker marker in its `description` instead of a label.
-- Label workflow agents with the worker as prefix, e.g. `{label: 'sol:review-auth'}`,
-  `{label: 'glm-5.3:review-auth'}`, `{label: 'dappy:implement-export'}` — the workflow UI shows the
+- Label workflow agents with the worker as prefix, e.g. `{label: 'astra:review-auth'}`,
+  `{label: 'sol:drive-checkout'}`, `{label: 'dappy:implement-export'}` — the workflow UI shows the
   wrapper's Claude model, so the label is the only sign of the real worker.
 - Parallel implementation agents must use `isolation: 'worktree'` so edits don't collide in the
   shared checkout. Local models are Multitask N: `parallel()` only across different hosts, never two

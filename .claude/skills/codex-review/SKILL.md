@@ -1,13 +1,15 @@
 ---
 name: codex-review
-description: Ask Codex CLI (sol, model gpt-6.1-sol) for an adversarial, independent code review of uncommitted changes, a branch diff, a commit, or a specific implementation. This is how sol is invoked for review work, and it is the DEFAULT route for the adversarial pass over any non-trivial change that sol did NOT write — work implemented by opus (the default implementer), glm-5.3, or Claude editing directly — use it proactively once such an implementation exists, not only when the user asks. It runs alongside the lead's own review, not instead of it. Do not use it on changes sol itself wrote (a codex exec run produced the diff) — the Claude lead reviews those, with glm-5.3 as the adversarial pass. Authorship is decided by which model actually made the edits, not by which skill was invoked, so opus edits inside a codex-implementation run still come here. Also use when the user asks Claude to have Codex or sol review work, audit a diff, find bugs or regressions, or compare an implementation against requirements. Claude still owns the verdict; this supplies the challenger perspective, not the decision.
+description: Ask Codex CLI (astra, model gpt-6.2-astra) for an adversarial, independent code review of uncommitted changes, a branch diff, a commit, or a specific implementation. This is how astra is invoked for review work, and it is the DEFAULT route for the adversarial pass over any change that astra did NOT write — work implemented by opus (the default implementer), sonnet or haiku, sol, glm, or Claude editing directly — use it proactively once such an implementation exists, not only when the user asks. It runs alongside the lead's own review, not instead of it. sol (the same command without the model override) takes the pass when astra is busy, near a limit, or wrote the code; never send a codex model to review its own edits. Authorship is decided by which model actually made the edits, not by which skill was invoked. Also use when the user asks Claude to have Codex, astra or sol review work, audit a diff, find bugs or regressions, or compare an implementation against requirements. Claude still owns the verdict; this supplies the challenger perspective, not the decision.
 ---
 
 # Codex Review
 
-Use Codex as the adversarial reviewer once an implementation exists that sol did not write — by default, every opus implementation. The lead (fable) also reviews the same change itself; sol's pass is the second, independent review, not a replacement for the lead's. Sol reviews from outside the context that produced the change, which is the point: the model that wrote the code is never its only reviewer. The same rule excludes changes sol itself wrote — when a `codex exec` run produced the diff, the Claude lead (fable, or opus when it is the lead) reviews it in the main loop instead of sending it back here. Judge authorship by which model actually made the edits, not by which skill was invoked: opus edits inside a codex-implementation run are opus's work and belong here, and a mixed diff is partitioned by author — name the non-sol files or hunks as the scope on the prompt's first line; if the hunks cannot be separated, glm-5.3 attacks the whole diff instead, or, if glm wrote part of it too, the lead reviews alone and says so. Send sol in to find what is wrong, not to summarize what changed.
+Use Codex as the adversarial reviewer once an implementation exists. astra attacks it by default, whoever else wrote it: opus (the usual case), sonnet or haiku, sol, glm, or Claude editing directly. The lead (fable) also reviews the same change itself; astra's pass is the second, independent review, not a replacement for the lead's. Astra reviews from outside the context that produced the change, which is the point: the model that wrote the code is never its only reviewer.
 
-Prefer Claude's normal review process for small local checks. Do not delegate review just to avoid reading the code yourself, and do not let sol's verdict stand on its own — Claude (fable, or opus as fallback) verifies the findings and owns the outcome. Treat Codex's output as evidence, not authority.
+The same rule picks the reviewer. It is astra unless astra wrote the code or is busy or near a limit; then it is sol (drop the model override, below); glm takes the pass when neither codex model can, unless glm wrote the code. A codex model never reviews a diff its own `codex exec` run produced. Judge authorship by which model actually made the edits, not by which skill was invoked: opus edits inside a codex-implementation run are opus's work, and a mixed diff is partitioned by author only when the reviewer wrote part of it — name the files or hunks the reviewer did not write as the scope on the prompt's first line, and send the rest to the other codex model; if the hunks cannot be separated, glm attacks the whole diff instead, or, if glm wrote part of it too, the lead reviews alone and says so. Send the reviewer in to find what is wrong, not to summarize what changed.
+
+Prefer Claude's normal review process for small local checks. Do not delegate review just to avoid reading the code yourself, and do not let the reviewer's verdict stand on its own — Claude (fable, or opus as fallback) verifies the findings and owns the outcome. Treat Codex's output as evidence, not authority.
 
 ## Workflow
 
@@ -28,14 +30,22 @@ PROMPT="$ARTIFACT_DIR/prompt.md"
 #
 # codex-cli 0.151+: a custom prompt and the scope flags (--uncommitted / --base / --commit) are
 # mutually exclusive — combining them exits 2 before any review runs. The adversarial prompt is the
-# point of this skill, so state the scope on the prompt's first line and pass no scope flag:
+# point of this skill, so state the scope on the prompt's first line and pass no scope flag.
+#
+# astra is selected per call with `-c model=...` (`codex review` has no -m flag):
+codex review -c model="gpt-6.2-astra" -c model_reasoning_effort="high" - < "$PROMPT" > "$REPORT"
+
+# sol as the reviewer (astra busy, near a limit, or the author): the same command without the
+# model override — sol is the CLI default.
 codex review -c model_reasoning_effort="high" - < "$PROMPT" > "$REPORT"
 
 # Built-in review prompt only (no custom instructions): exactly one scope flag, no prompt argument.
-codex review -c model_reasoning_effort="high" --uncommitted > "$REPORT"
-codex review -c model_reasoning_effort="high" --base main > "$REPORT"
-codex review -c model_reasoning_effort="high" --commit <sha> > "$REPORT"
+codex review -c model="gpt-6.2-astra" -c model_reasoning_effort="high" --uncommitted > "$REPORT"
+codex review -c model="gpt-6.2-astra" -c model_reasoning_effort="high" --base main > "$REPORT"
+codex review -c model="gpt-6.2-astra" -c model_reasoning_effort="high" --commit <sha> > "$REPORT"
 ```
+
+Say which model ran the pass when it was not astra.
 
 Always pass `-c model_reasoning_effort=...`. Default to `"high"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. xhigh/max for broad or high-stakes diffs.
 
@@ -64,8 +74,8 @@ Add task-specific context when useful: requirements, risky areas, expected behav
 
 ## Reporting Back
 
-Before relaying a Codex finding, inspect the cited code or diff enough to decide whether the finding is real. In the user-facing response, separate confirmed issues from Codex suggestions you did not verify. Classifier-lane exception: when the change is glm-5.3's classifier-lane work and Claude's classifier will not let you read the cited code, judge from the report alone, say so, and never present a report-only verdict as verified.
+Before relaying a Codex finding, inspect the cited code or diff enough to decide whether the finding is real. In the user-facing response, separate confirmed issues from Codex suggestions you did not verify. Classifier-lane exception: when the change is glm's classifier-lane work and Claude's classifier will not let you read the cited code, judge from the report alone, say so, and never present a report-only verdict as verified.
 
 If Codex finds nothing, say that clearly and mention what review target it inspected.
 
-If `codex` is not installed or the command fails, report the error and review the changes directly instead, saying that no independent pass ran — except classifier-lane work, which Claude may be unable to read: ask the user rather than shipping it unreviewed.
+If astra's run fails or hits a limit, rerun the pass on sol, then glm — skipping whichever of them wrote the code. If `codex` is not installed or no non-author reviewer is left, report the error and review the changes directly instead, saying that no independent pass ran — except classifier-lane work, which Claude may be unable to read: ask the user rather than shipping it unreviewed.

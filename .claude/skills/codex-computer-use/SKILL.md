@@ -1,6 +1,6 @@
 ---
 name: codex-computer-use
-description: Ask Codex CLI (sol, model gpt-6.1-sol) to run local app verification that needs computer use — browser automation, simulators, screenshots, app launching, or independent runtime inspection. This is how sol is invoked for computer-use work, and it is the DEFAULT route whenever a task requires computer use (testing an app or UI) — prefer sol over Claude driving the browser or simulator itself. Use proactively for app/UI testing, and when the user asks Claude to have Codex or sol test a flow, verify UI behavior, inspect a running app, capture screenshots, or report feedback on implemented behavior.
+description: Ask Codex CLI (sol, model gpt-6.2-sol) to run local app verification that needs computer use — browser automation, simulators, screenshots, app launching, or independent runtime inspection. This is how sol is invoked for computer-use work, and it is the DEFAULT route whenever a task requires computer use (testing an app or UI) — prefer sol over Claude driving the browser or simulator itself. Use proactively for app/UI testing, and when the user asks Claude to have Codex or sol test a flow, verify UI behavior, inspect a running app, capture screenshots, or report feedback on implemented behavior.
 ---
 
 # Codex Computer Use

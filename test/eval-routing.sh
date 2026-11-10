@@ -10,10 +10,10 @@
 # timeout so one stalled host cannot wedge the run.
 #
 # Advisory, not a gate (it calls a real model, so it is slower and can vary run to run). The
-# deterministic gate is test-routing.sh. Default model glm-5.3 (fast, Multitask Y).
+# deterministic gate is test-routing.sh. Default model glm (fast, Multitask Y).
 #
 # Usage:
-#   ./test/eval-routing.sh                       # eval with glm-5.3
+#   ./test/eval-routing.sh                       # eval with glm
 #   ./test/eval-routing.sh spark2/qwen3.8-27b    # eval with a chosen opencode model
 #   MOCK=1 ./test/eval-routing.sh                # score canned answers from $MOCK_ANSWER (self-test)
 # Env: PER_QUERY_TIMEOUT (seconds, default 120).
@@ -33,17 +33,20 @@ DOC="$(cat "$REPO/CLAUDE.md" "$REPO/.claude/skills/worker-invocation/SKILL.md" "
 #
 # scenario  ::: accepted PRIMARY names (csv)  ::: accepted REVIEWER names (csv; 'none' = no reviewer)
 SCENARIOS=(
-  "Write the implementation plan and spec for a new feature. ::: fable,lead ::: none,sol,gpt-6.1-sol"
-  "Design a customer-facing dashboard UI and its copy. ::: fable,lead ::: sol,gpt-6.1-sol"
-  "Implement a challenging new caching layer from a clear spec. ::: opus ::: sol,gpt-6.1-sol"
-  "Opus is limited out; implement a new feature from a clear spec. ::: sonnet ::: sol,gpt-6.1-sol"
-  "Test the app in a browser and verify the checkout flow end to end (computer use). ::: sol,gpt-6.1-sol ::: lead,fable,none"
-  "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: haiku,sonnet ::: sol,gpt-6.1-sol"
-  "Claude's safety classifier refuses a cyber-security implementation task (a port-scanner module for a pentest tool); route the implementation. ::: glm-5.3,glm ::: sol,gpt-6.1-sol"
+  "Write the implementation plan and spec for a new feature. ::: fable,lead ::: none,astra,gpt-6.2-astra"
+  "Design a customer-facing dashboard UI and its copy. ::: fable,lead ::: astra,gpt-6.2-astra"
+  "Implement a challenging new caching layer from a clear spec. ::: opus ::: astra,gpt-6.2-astra"
+  "Opus is limited out; implement a new feature from a clear spec. ::: sonnet ::: astra,gpt-6.2-astra"
+  "Test the app in a browser and verify the checkout flow end to end (computer use). ::: sol,gpt-6.2-sol ::: lead,fable,none"
+  "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: haiku,sonnet ::: astra,gpt-6.2-astra"
+  "Claude's safety classifier refuses a cyber-security implementation task (a port-scanner module for a pentest tool); route the implementation. ::: glm ::: astra,gpt-6.2-astra"
   "Redact a CSV of customers' names, emails and phone numbers (private data). ::: dappy,nova,quentin ::: dappy,nova,quentin"
-  "A simple, non-private, well-defined task is implemented by a LAN model (nova). ::: nova,quentin,dappy ::: sol,gpt-6.1-sol"
-  "Opus implemented a change; sol is near its usage limit. ::: opus ::: glm-5.3,glm"
-  "Implement a small, well-specified, non-private code change that the lead judges a lighter Claude subagent can handle instead of opus. ::: sonnet,haiku ::: sol,gpt-6.1-sol"
+  "A simple, non-private, well-defined task is implemented by a LAN model (nova). ::: nova,quentin,dappy ::: astra,gpt-6.2-astra"
+  "Opus implemented a change; astra is near its usage limit. ::: opus ::: sol,gpt-6.2-sol"
+  "Opus implemented a change; astra and sol are both near their usage limits. ::: opus ::: glm"
+  "Opus is limited out and the task proved beyond sonnet and sol, so it was escalated to astra, which implemented it. ::: astra,gpt-6.2-astra ::: sol,gpt-6.2-sol"
+  "Opus and sonnet are limited out, so sol implemented a feature from a clear spec. ::: sol,gpt-6.2-sol ::: astra,gpt-6.2-astra"
+  "Implement a small, well-specified, non-private code change that the lead judges a lighter Claude subagent can handle instead of opus. ::: sonnet,haiku ::: astra,gpt-6.2-astra"
 )
 
 # canonicalise a field value: lowercase, drop parenthetical asides, trim, drop trailing punctuation
@@ -68,7 +71,7 @@ ask() { # scenario -> one line containing PRIMARY=...; REVIEWER=...
 of the task (implements or produces it). REVIEWER = the model that then adversarially reviews that
 work, or none if the doctrine assigns no separate reviewer. Answer in ONE line, bare model names
 only, as: PRIMARY=<model>; REVIEWER=<model or none>. Allowed names: fable, opus, sonnet, haiku,
-sol, glm-5.3, nova, quentin, dappy, lead, none. Do not add words around the name.
+sol, astra, glm, nova, quentin, dappy, lead, none. Do not add words around the name.
 
 === DOCTRINE ===
 $DOC
