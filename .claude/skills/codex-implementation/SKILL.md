@@ -7,7 +7,7 @@ description: Ask Codex CLI (sol, model gpt-6.2-sol) to implement scoped code cha
 
 Use Codex as the implementation agent for bounded code changes, including writing and running tests. The role split: Claude (fable) specifies, plans, orchestrates, and reviews; opus normally implements, and sol steps in here after sonnet in the implementation chain (opus → sonnet → sol → glm). Claude remains responsible for scoping the task, reviewing the diff, running or checking verification, and explaining the final result.
 
-Implementation defaults to an opus subagent (`model: 'opus'`), not here; come here when opus and sonnet are limited out (the implementation fallback chain in CLAUDE.md: opus → sonnet → sol → glm) or the user asks for sol, and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. astra is the reviewer, not an implementer: escalate an implementation to it (add `-c model="gpt-6.2-astra"` to the command below) only when opus is out and the task is beyond sonnet and sol, and then sol reviews it. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
+Implementation defaults to an opus subagent (`model: 'opus'`), not here; come here when opus and sonnet are limited out (the implementation fallback chain in CLAUDE.md: opus → sonnet → sol → glm) or the user asks for sol, and say which model actually did the work. Fable edits directly only when delegation overhead would exceed the task. astra is the reviewer, not an implementer: escalate an implementation to it (swap the model in the command below to `-c model="gpt-6.2-astra"`) only when opus is out and the task is beyond sonnet and sol, and then sol reviews it. Do not let Codex commit, push, deploy, or edit global config unless the user explicitly asked for that.
 
 ## Workflow
 
@@ -29,7 +29,9 @@ PROMPT="$ARTIFACT_DIR/prompt.md"
 # Write a self-contained prompt to $PROMPT, then run:
 codex exec \
   -C "$PWD" \
-  -c model_reasoning_effort="high" \
+  -c model="gpt-6.2-sol" \
+  -c model_reasoning_effort="xhigh" \
+  -c service_tier="priority" \
   --add-dir "$ARTIFACT_DIR" \
   -s workspace-write \
   -o "$REPORT" \
@@ -41,7 +43,7 @@ terminal ("Reading additional input from stdin...") and the Bash tool hands it a
 closes, so without the redirect the run idles forever before contacting the model (observed
 2026-09-15: zero CPU after minutes). Always pass it; background the call for long runs.
 
-Always pass `-c model_reasoning_effort=...`. Default to `"high"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. medium for trivial mechanical patches, xhigh/max for gnarly changes.
+Always pass `-c model_reasoning_effort=...`. Default to `"xhigh"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. medium for trivial mechanical patches, max for gnarly changes. Name the model and keep `-c service_tier="priority"` (fast mode) on every call too: nothing a delegated run needs may come from `~/.codex/config.toml`, which is my interactive state and gets rewritten by the Codex desktop app.
 
 Use `-s workspace-write` by default. Use `-s danger-full-access` only when the implementation truly needs access outside the repo, app launch automation, simulator work, package manager global state, or other machine-level operations.
 
@@ -95,6 +97,6 @@ Report:
 
 ## Review After Codex
 
-Always inspect Codex's diff before telling the user the work is done. The Claude lead (fable, or opus when it is the lead) reviews it: read the diff against the acceptance criteria, check the verification it claims, and attack it yourself. The adversarial pass goes to the codex model that did not write it, through codex-review: astra attacks sol's edits, and sol attacks an astra escalation (the command without the model override). Never let a codex model review its own edits — that is the model grading its own work; if the other one is busy or near a limit, glm takes the pass. If opus finished what sol started, those edits are opus's: astra reviews the whole diff as usual. Revert only Codex-created mistakes when you are sure they are not user changes. If Codex leaves the repo in a worse state or changes unrelated files, stop and report the issue with the diff summary.
+Always inspect Codex's diff before telling the user the work is done. The Claude lead (fable, or opus when it is the lead) reviews it: read the diff against the acceptance criteria, check the verification it claims, and attack it yourself. The adversarial pass goes to the codex model that did not write it, through codex-review: astra attacks sol's edits, and sol attacks an astra escalation (the codex-review command with sol's model id). Never let a codex model review its own edits — that is the model grading its own work; if the other one is busy or near a limit, glm takes the pass. If opus finished what sol started, those edits are opus's: astra reviews the whole diff as usual. Revert only Codex-created mistakes when you are sure they are not user changes. If Codex leaves the repo in a worse state or changes unrelated files, stop and report the issue with the diff summary.
 
 If `codex` is not installed or the command fails, report the error and drop to the highest implementer still available: an opus or sonnet subagent if either is still available, otherwise glm (or implement directly when the change is small). Say which model did the work.

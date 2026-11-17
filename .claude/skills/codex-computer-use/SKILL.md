@@ -26,7 +26,9 @@ PROMPT="$ARTIFACT_DIR/prompt.md"
 # Write a self-contained prompt to $PROMPT, then run:
 codex exec \
   -C "$PWD" \
-  -c model_reasoning_effort="high" \
+  -c model="gpt-6.2-sol" \
+  -c model_reasoning_effort="xhigh" \
+  -c service_tier="priority" \
   --add-dir "$ARTIFACT_DIR" \
   -s danger-full-access \
   -o "$REPORT" \
@@ -38,7 +40,7 @@ stdin is not a terminal, and the Bash tool hands it a socket that never closes, 
 redirect the run idles forever before contacting the model. Always pass it; background the call for
 long runs.
 
-Always pass `-c model_reasoning_effort=...`. Default to `"high"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. medium for simple click-through checks.
+Always pass `-c model_reasoning_effort=...`. Default to `"xhigh"`, but pick a different level when the task warrants it (ladder: low/medium/high/xhigh/max/ultra) — e.g. medium for simple click-through checks. Name the model and keep `-c service_tier="priority"` (fast mode) on every call too: nothing a delegated run needs may come from `~/.codex/config.toml`, which is my interactive state and gets rewritten by the Codex desktop app.
 
 Use `-s danger-full-access` for GUI automation, iOS simulators, desktop app launching, screenshots, or access outside the repo. For non-GUI checks that only need the repo and artifact directory, prefer `-s workspace-write`. Add `--skip-git-repo-check` when the working directory is not a git repository.
 

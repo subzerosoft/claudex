@@ -65,10 +65,10 @@ Guardrails:
   asking. When axes conflict for anything that ships, intelligence > taste > cost.
 - Never hand planning, specs, or the review verdict to a worker. Never let the model that wrote the
   code be its only reviewer, and never send astra or sol to review its own implementation.
-- High effort is the default, not a ceiling. astra, sol and Workflow agents take effort per call.
-  The main loop and Agent-tool subagents cannot be raised per task, so when a hard spec or plan, a
-  gnarly change or a high-stakes review would run there, say so first and suggest `/effort xhigh`
-  or a workflow at `effort: 'xhigh'` — never silently run it at high.
+- High effort is the default, not a ceiling. astra and sol default to xhigh; they and Workflow
+  agents take effort per call. The main loop and Agent-tool subagents cannot be raised per task, so
+  when a hard spec or plan, a gnarly change or a high-stakes review would run there, say so first
+  and suggest `/effort xhigh` or a workflow at `effort: 'xhigh'` — never silently run it at high.
 
 ## Review — who attacks the work
 

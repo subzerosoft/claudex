@@ -23,17 +23,19 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   and haiku are the default workers below opus — Claude first; the routing call is in CLAUDE.md —
   and haiku at `effort: 'low'` is also the thin wrapper that launches the CLI-only models (below).
 - **sol and astra** (codex models `gpt-6.2-sol` and `gpt-6.2-astra`) are only reachable through the
-  Codex CLI — `codex exec` / `codex review`. sol is the CLI default (my `~/.codex/config.toml` sets
-  `model = "gpt-6.2-sol"`), so a run with no model override is sol; astra is selected per call with
-  `-c model="gpt-6.2-astra"` (`codex review` has no `-m` flag, and the `-c` form works for
-  `codex exec` too). Neither is a selectable subagent model. From the main loop, call `codex exec` /
-  `codex review` directly via Bash (the codex-implementation, codex-computer-use and codex-review
-  skills give the command shapes); the haiku wrapper below is only for workflows and parallel
-  fan-out. Always pass `-c model_reasoning_effort=...` explicitly —
-  `"high"` is the default for Claude-initiated codex runs (don't rely on the CLI's built-in default or
-  on my config.toml, whose value is set for my own interactive use and changes). That default is not a mandate:
-  pick a level to fit the task. The ladder is low/medium/high/xhigh/max/ultra — medium for trivial
-  mechanical edits, xhigh/max for the hardest reviews or diagnoses.
+  Codex CLI — `codex exec` / `codex review`. Name the model on every call, `-c model="gpt-6.2-sol"`
+  or `-c model="gpt-6.2-astra"` (`codex review` has no `-m` flag, and the `-c` form works for
+  `codex exec` too): a run with no model flag takes whatever `~/.codex/config.toml` holds, and that
+  file is my interactive state — the Codex desktop app rewrites `model` to whatever I last picked
+  there. `codex review` also needs `-c review_model=` with the same id: the review runs in a
+  sub-session that prefers `review_model` over `model`. Neither is a selectable subagent model.
+  From the main loop, call `codex exec` / `codex review` directly via Bash (the
+  codex-implementation, codex-computer-use and codex-review skills give the command shapes); the
+  haiku wrapper below is only for workflows and parallel fan-out. For the same reason always pass `-c model_reasoning_effort=...` and
+  `-c service_tier="priority"` explicitly. `"xhigh"` is the default for Claude-initiated codex runs;
+  that default is not a mandate: pick a level to fit the task. The ladder is
+  low/medium/high/xhigh/max/ultra — medium for trivial mechanical edits, max/ultra for the hardest
+  reviews or diagnoses. `service_tier="priority"` is fast mode, on for every delegated run.
 - **glm** (opencode model `ollama/glm-5.3:cloud`) runs through the opencode CLI:
   `opencode run --auto -m ollama/glm-5.3:cloud "<prompt>" < /dev/null` (provider in
   `~/.config/opencode/opencode.jsonc`, pointing at the local Ollama daemon
@@ -104,9 +106,10 @@ astra, glm, or a LAN model) is launched by a thin Claude wrapper:
   instructs it to write a self-contained worker prompt, run the CLI via Bash, and return the report
   (use `schema` on the wrapper to get structured output back).
 - The command it runs:
-  - sol: `codex exec -c model_reasoning_effort="high"` (see the codex skills for full shapes).
-  - astra: the same codex command plus `-c model="gpt-6.2-astra"` — for review,
-    `codex review -c model="gpt-6.2-astra" -c model_reasoning_effort="high"`.
+  - sol: `codex exec -c model="gpt-6.2-sol" -c model_reasoning_effort="xhigh" -c service_tier="priority"`
+    (see the codex skills for full shapes).
+  - astra: the same command with astra's model id — for review,
+    `codex review -c model="gpt-6.2-astra" -c review_model="gpt-6.2-astra" -c model_reasoning_effort="xhigh" -c service_tier="priority"`.
   - glm / LAN models: `opencode run --auto -m <model id> "<prompt>" < /dev/null` — the
     `< /dev/null` and `--auto` rules above apply verbatim.
 - `effort`, `label` and `schema` are Workflow `agent()` options; the Agent tool has none of them

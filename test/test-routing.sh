@@ -66,7 +66,7 @@ bind "$FLAT_DOC" "\bsol — computer use and review overflow.*takes the adversar
 bind "$FLAT_DOC" 'and astra for `gpt-6\.2-astra`'                               "4d astra alias maps to the codex model id"
 bind "$FLAT_DOC" "astra — adversarial reviewer.*Implements only as an escalation: opus is out and the task is beyond sonnet and sol" "4e astra implements only as an escalation"
 bind "$FLAT_DOC" "glm — the classifier lane and review overflow.*adversarial reviewer when neither astra nor sol can take the pass" "7a glm is the last review overflow"
-bind "$FLAT_WI"  "sol is the CLI default.*a run with no model override is sol; astra is selected per call" "worker-invocation skill: sol is the codex default, astra per call"
+bind "$FLAT_WI"  'Name the model on every call, .-c model="gpt-6\.2-sol". or .-c model="gpt-6\.2-astra".' "worker-invocation skill: sol and astra are both named per call"
 bind "$FLAT_DOC" "\| astra \| [0-9] \| [0-9] \| [0-9] \| N \| Y \|"             "4f astra ranked in the table, Private N"
 bind "$FLAT_DOC" '\bsol is the routing alias for the codex model `gpt-6\.2-sol`' "4b sol alias maps to the codex model id"
 bind "$FLAT_DOC" "nova / quentin / dappy — the private lane"                        "5  LAN models = the private lane"
@@ -239,7 +239,7 @@ else
   done
 fi
 
-# ---- the codex aliases: astra's id matches the skills, sol's is the codex default (live) ----
+# ---- the codex aliases: both ids match the skills, and every command names model, effort and tier ----
 section "codex alias resolution"
 SOL_ID="$(grep -oE 'sol is the routing alias for the codex model `[^`]+`' <<<"$FLAT_DOC" | sed -E 's/.*`([^`]+)`/\1/')"
 ASTRA_ID="$(grep -oE 'and astra for `[^`]+`' <<<"$FLAT_DOC" | sed -E 's/.*`([^`]+)`/\1/')"
@@ -249,33 +249,74 @@ for pair in "codex-review:$CR" "worker-invocation:$WI" "codex-implementation:$CI
   if [[ -n "$ASTRA_ID" ]] && grep -qF -- "-c model=\"$ASTRA_ID\"" "${pair#*:}"; then ok "${pair%%:*} skill selects astra with -c model=\"$ASTRA_ID\""
   else no "${pair%%:*} skill does not select astra with -c model=\"${ASTRA_ID:-?}\""; fi
 done
-# the PRIMARY review command (custom prompt on stdin) must select astra, and only the overflow
-# command may run on the CLI default; a count guards against a second, conflicting primary.
-primary_astra="$(grep -cF -- "codex review -c model=\"$ASTRA_ID\" -c model_reasoning_effort=\"high\" - < \"\$PROMPT\"" "$CR")"
+# the PRIMARY review command (custom prompt on stdin) must select astra and the overflow command sol,
+# each by id and each bound to its own label, so swapping the two ids cannot pass on counts alone.
+rv_cmd() { printf 'codex review -c model="%s" -c review_model="%s" -c model_reasoning_effort="xhigh" -c service_tier="priority" - < "$PROMPT"' "$1" "$1"; }
+primary_astra="$(grep -cF -- "$(rv_cmd "$ASTRA_ID")" "$CR")"
+overflow_sol="$(grep -cF -- "$(rv_cmd "$SOL_ID")" "$CR")"
 stdin_cmds="$(grep -cE '^codex review .* - < "\$PROMPT"' "$CR")"
-if [[ -n "$ASTRA_ID" && "$primary_astra" -eq 1 && "$stdin_cmds" -eq 2 ]]; then ok "codex-review skill: the primary stdin review command selects astra"
+if [[ -n "$ASTRA_ID" && "$primary_astra" -eq 1 && "$stdin_cmds" -eq 2 ]] && grep -qF -- "astra, the default reviewer: $(rv_cmd "$ASTRA_ID")" <<<"$FLAT_CR"; then ok "codex-review skill: the primary stdin review command selects astra"
 else no "codex-review skill: primary stdin review command does not select astra (astra=$primary_astra, stdin commands=$stdin_cmds)"; fi
-if grep -qE '^codex review -c model="[^"]*sol' "$CR"; then no "codex-review skill pins a sol model id on a review command"
-else ok "codex-review skill never pins sol by id (sol is the no-override default)"; fi
+if [[ -n "$SOL_ID" && "$overflow_sol" -eq 1 ]] && grep -qF -- "the same command with sol's id. $(rv_cmd "$SOL_ID")" <<<"$FLAT_CR"; then ok "codex-review skill: the overflow review command pins sol by id"
+else no "codex-review skill: the overflow review command does not pin sol by id (sol=$overflow_sol)"; fi
+if grep -qF -- "- sol: \`codex exec -c model=\"$SOL_ID\" " <<<"$FLAT_WI" && grep -qF -- "for review, \`codex review -c model=\"$ASTRA_ID\" -c review_model=\"$ASTRA_ID\" " <<<"$FLAT_WI"; then ok "worker-invocation skill: the wrapper's sol and astra commands carry their own ids"
+else no "worker-invocation skill: the wrapper's sol/astra commands do not carry their own ids"; fi
+bind "$FLAT_CR"  'takes (# )?.review_model. over .model. whenever the config sets one, so pass both' "codex-review skill: review_model is pinned alongside model"
+bind "$FLAT_WI"  '.codex review. also needs .-c review_model=. with the same id'     "worker-invocation skill: review_model is pinned alongside model"
 bind "$FLAT_CR"  "rerun the pass on sol, then glm — skipping whichever of them wrote the code" "codex-review skill: failure fallback skips the author"
 bind "$FLAT_CR"  "glm takes the pass when neither codex model can, unless glm wrote the code" "codex-review skill: glm never reviews its own code"
-if grep -qE '^codex review -c model_reasoning_effort="high" - < "\$PROMPT"' "$CR"; then ok "codex-review skill keeps the sol (default-model) overflow command"
-else no "codex-review skill lost the sol overflow command"; fi
-CODEX_CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"
-if [[ "$OFFLINE" -eq 1 ]]; then
-  printf "  (skipped: --offline)\n"
-elif [[ ! -f "$CODEX_CFG" ]]; then
-  printf "  (skipped: no %s)\n" "$CODEX_CFG"
-else
-  # root-table `model` only: stop at the first [table] header; accept "..." or '...' values
-  cfg_model="$(awk '/^[[:space:]]*\[/ { exit }
-    /^[[:space:]]*model[[:space:]]*=/ {
-      sub(/^[^=]*=[[:space:]]*/, ""); q = substr($0, 1, 1)
-      if (q == "\"" || q == "\047") { $0 = substr($0, 2); sub(q ".*", "") }
-      print; exit }' "$CODEX_CFG")"
-  if [[ -n "$SOL_ID" && "$cfg_model" == "$SOL_ID" ]]; then ok "codex default model == sol alias ($SOL_ID)"
-  else no "codex default model (${cfg_model:-unset}) != sol alias (${SOL_ID:-not found in CLAUDE.md})"; fi
-fi
+# effort: Claude-initiated codex runs default to xhigh, stated once in the doctrine and carried by
+# every command shape in the skills — no codex command may still pass "high" as its default.
+bind "$FLAT_DOC" "astra and sol default to xhigh; they and Workflow agents take effort per call" "codex models default to xhigh (doctrine)"
+bind "$FLAT_WI"  '`"xhigh"` is the default for Claude-initiated codex runs'       "worker-invocation skill: xhigh is the codex default effort"
+# Every codex invocation that carries arguments — fenced commands, indented or not, with backslash
+# continuations joined (only the escaped newline and its indentation, so a blank line still ends
+# the command), and inline `codex exec -...` / `codex review -...` spans — is reduced to one line,
+# "<exec|review> <model> <review_model> <effort> <tier>". A field is the value of the command's
+# single well-formed `-c key="value"` token, "-" when the key is absent, and "?" when it is
+# malformed or repeated. Nothing may be left to ~/.codex/config.toml (the desktop app rewrites it),
+# so each skill's commands must equal the expected set exactly: a dropped, swapped, duplicated or
+# mistyped flag in any one command fails, and so does an extra or a missing command.
+codex_cmds() { # file
+  perl -0777 -ne 's/\\\n[ \t]*/ /g;
+    while (/^[ \t]*(codex (?:exec|review)\b.*)$/mg) { print "$1\n" }
+    while (/`(codex (?:exec|review) -[^`]*)`/g) { print "$1\n" }' "$1"
+}
+codex_flags() { # file
+  codex_cmds "$1" | perl -ne 'chomp; next unless /\S/;
+    my @o = (/^codex (exec|review)\b/ ? $1 : "?");
+    for my $k (qw(model review_model model_reasoning_effort service_tier)) {
+      my @v = /(?:^|\s)-c \Q$k\E="([^"\s]*)"(?=\s|$)/g;
+      my $mentions = () = /(?<![A-Za-z_])\Q$k\E\s*=/g;
+      push @o, $mentions == 0 ? "-" : (@v == 1 && $mentions == 1) ? $v[0] : "?";
+    }
+    print "@o\n"' | sort
+}
+X_SOL="exec $SOL_ID - xhigh priority"
+R_SOL="review $SOL_ID $SOL_ID xhigh priority"
+R_ASTRA="review $ASTRA_ID $ASTRA_ID xhigh priority"
+check_cmds() { # name file expected-lines...
+  local name="$1" file="$2" want got; shift 2
+  want="$(printf '%s\n' "$@" | sort)"; got="$(codex_flags "$file")"
+  if [[ -n "$SOL_ID" && -n "$ASTRA_ID" && "$got" == "$want" ]]; then ok "$name skill: all $# codex commands name model, xhigh and the fast tier"
+  else no "$name skill: codex commands differ from the expected set [got: $(tr '\n' ';' <<<"$got") want: $(tr '\n' ';' <<<"$want")]"; fi
+}
+check_cmds codex-review         "$CR" "$R_ASTRA" "$R_ASTRA" "$R_ASTRA" "$R_ASTRA" "$R_SOL"
+check_cmds codex-implementation "$CI" "$X_SOL"
+check_cmds codex-computer-use   "$CU" "$X_SOL"
+check_cmds worker-invocation    "$WI" "$X_SOL" "$R_ASTRA"
+# stale "sol is whatever the CLI defaults to" instructions must not come back anywhere they are read
+FLAT_SC="$(tr '\n' ' ' < "$REPO/test/routing-scenarios.md" | tr -s ' ')"
+for pair in "codex-review:$FLAT_CR" "codex-implementation:$FLAT_CI" "codex-computer-use:$FLAT_CU" "worker-invocation:$FLAT_WI" "routing-scenarios:$FLAT_SC"; do
+  deny "${pair#*:}" "without the model override|drop the model override|sol is the CLI default|no model override is sol|codex command plus" "${pair%%:*}: no instruction to omit the model flag for sol"
+done
+for pair in "codex-review:$FLAT_CR" "codex-implementation:$FLAT_CI" "codex-computer-use:$FLAT_CU"; do
+  bind "${pair#*:}" 'Always pass .-c model_reasoning_effort=\.\.\..\. Default to ."xhigh".' "${pair%%:*} skill: prose default is xhigh"
+done
+bind "$FLAT_WI"  '.service_tier="priority". is fast mode, on for every delegated run' "worker-invocation skill: fast mode is passed per call"
+for pair in "codex-review:$FLAT_CR" "codex-implementation:$FLAT_CI" "codex-computer-use:$FLAT_CU" "worker-invocation:$FLAT_WI"; do
+  bind "${pair#*:}" 'config\.toml.{0,80}my interactive state' "${pair%%:*} skill: the codex config is interactive state, not a dependency"
+done
 
 # ---- summary -----------------------------------------------------------------
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$pass" "$fail"
