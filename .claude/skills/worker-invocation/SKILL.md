@@ -36,11 +36,11 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   that default is not a mandate: pick a level to fit the task. The ladder is
   low/medium/high/xhigh/max/ultra — medium for trivial mechanical edits, max/ultra for the hardest
   reviews or diagnoses. `service_tier="priority"` is fast mode, on for every delegated run.
-- **glm** (opencode model `ollama/glm-5.3:cloud`) runs through the opencode CLI:
-  `opencode run --auto -m ollama/glm-5.3:cloud "<prompt>" < /dev/null` (provider in
+- **glm** (opencode model `ollama/glm-5.4:cloud`) runs through the opencode CLI:
+  `opencode run --auto -m ollama/glm-5.4:cloud "<prompt>" < /dev/null` (provider in
   `~/.config/opencode/opencode.jsonc`, pointing at the local Ollama daemon
   `http://localhost:11434/v1`, which relays `:cloud` models to ollama.com). opencode gives it a real
-  tool loop (edits, commands). For a one-off raw completion, `ollama run glm-5.3:cloud "<prompt>"`
+  tool loop (edits, commands). For a one-off raw completion, `ollama run glm-5.4:cloud "<prompt>"`
   also works but has no agentic loop (and is not on the permission allowlist, so it prompts).
 - **nova, quentin, dappy** use the same opencode CLI with the model ids in the LAN table below:
   `opencode run --auto -m spark2/qwen3.8-27b "<prompt>" < /dev/null`. Providers, hosts and context

@@ -23,7 +23,7 @@
 
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
-MODEL="${1:-ollama/glm-5.3:cloud}"
+MODEL="${1:-ollama/glm-5.4:cloud}"
 TIMEOUT="${PER_QUERY_TIMEOUT:-120}"
 JOBS="${EVAL_JOBS:-}"
 if [[ -z "$JOBS" ]]; then case "$MODEL" in ollama/*) JOBS=5 ;; *) JOBS=1 ;; esac; fi

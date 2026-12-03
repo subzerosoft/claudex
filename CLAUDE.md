@@ -29,7 +29,7 @@ several jobs at once (N = one delegated task at a time).
 fable, opus, sonnet and haiku are Claude Code aliases, always the newest in each tier (2026-11:
 claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5). sol is the routing alias
 for the codex model `gpt-6.2-sol` and astra for `gpt-6.2-astra`. glm is the routing alias for
-opencode's `ollama/glm-5.3:cloud` (inference on ollama.com, hence Private N). nova, quentin and
+opencode's `ollama/glm-5.4:cloud` (inference on ollama.com, hence Private N). nova, quentin and
 dappy are local models on my LAN, reached through opencode: nova and quentin are twins, dappy is the
 bigger one and the private lane's ceiling. Hosts and model ids are in the worker-invocation skill.
 
