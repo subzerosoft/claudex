@@ -18,7 +18,7 @@ or opus when it is the lead. Rationale ties back to the routing rules in `CLAUDE
 | 6 | A batch of simple well-defined tasks to run in parallel (non-private) | haiku / sonnet subagents in parallel | astra + lead | Claude first; both are Multitask Y, so fan out natively (worktree isolation when they edit). |
 | 7 | Bulk mechanical churn against a trivial spec (mass rename, generated code) | haiku | astra + lead | Claude first; glm is no longer the churn lane. haiku-written → astra attacks, the lead reviews and owns the verdict. |
 | 8 | Review code that sol just wrote (fallback implementation) | astra + lead | — | sol-written is "anyone but astra wrote it": astra attacks it and the lead reviews. Never sol on its own edits; glm if astra is limited. |
-| 9 | Review code that opus / sonnet / haiku / glm / fable wrote directly (non-private) | astra + lead | — | Anyone-but-astra-written and not private → astra is the adversarial reviewer, alongside the lead's own review. |
+| 9 | Review code that opus / sonnet / haiku / glm / neon / fable wrote directly (non-private) | astra + lead | — | Anyone-but-astra-written and not private → astra is the adversarial reviewer, alongside the lead's own review. |
 | 9a | Review a non-private task a LAN model (nova/quentin/dappy) implemented | astra + lead | — | Non-private → the LAN model's output is "anyone but astra wrote it", so astra reviews; not a private-lane cross-review. |
 | 10 | Adversarial review needed, but astra is busy or near a usage limit (sol did not write it) | sol | — | sol is the first review overflow, by the same `codex review` command with sol's model id; the lead owns the verdict. |
 | 10a | Adversarial review needed, astra and sol both busy or near a limit (glm did not write it) | glm | — | glm is the last overflow reviewer, only when it didn't write the code; the lead owns the verdict. |
@@ -28,12 +28,21 @@ or opus when it is the lead. Rationale ties back to the routing rules in `CLAUDE
 | 13 | A private-lane task dappy cannot finish | split smaller or ask the user | — | Escalation stops at dappy; never promote private work to a Private N model. |
 | 14 | fable is limited out | opus (as lead) | per authorship | Lead fallback fable → opus → astra → sol. If opus also implements, astra's pass is the independent review and must run. |
 | 15 | fable and opus both spent, shared window still open | sonnet or haiku, as plumbing shelling to codex | — | Session lands on sonnet or haiku; plumbing, not a lead — relay the worker's report. A codex model that leads implements too and the other one reviews. |
-| 16 | codex / opencode CLI not installed on the machine | opus subagent | lead's own read | Fall back to the Claude side of each chain; don't block on missing tooling. |
-| 17 | A task Claude's classifier blocks (e.g. cyber-security work) | glm | astra + lead (on what it can read) | The classifier lane: the lead specifies in the abstract, glm implements, astra attacks (sol if astra is limited); if glm cannot, ask the user. |
+| 16 | codex / opencode CLI not installed on the machine (a task outside the neon lanes) | opus subagent | lead's own read | Fall back to the Claude side of each chain; don't block on missing tooling. |
+| 16a | codex / opencode CLI not installed, agy working, a non-private ML or security implementation | neon | lead's own read | CLI outages are per worker: neon still takes its lane; with no reviewer CLI left the lead's read is the review, said plainly. |
+| 17 | A task Claude's classifier blocks, or one fable/opus refuses and the session would hand to a weaker model | neon | astra + lead (on what it can read) | The classifier lane: the lead specifies in the abstract, neon implements, astra attacks (sol if astra is limited, then glm unless it wrote the code). Never the weaker model the session would hand it to; a stop for the user's input or authorisation is not a refusal — ask. |
+| 17a | A classifier-blocked task while neon is out of quota, or agy is missing or signed out | glm | astra + lead (on what it can read) | Classifier block: neon → glm; if neither can do it, ask the user. A missing agy takes only neon out: astra and sol still review. |
+| 18 | Implement, test or debug a machine-learning or AI-model change (training, fine-tuning, inference, evals, model internals; non-private) | neon | astra + lead | The ML and security lane: neon does the work, the lead specifies and owns the verdict; neon-written is "anyone but astra wrote it". A no-edit investigation by neon is evidence for the lead, with no adversarial pass. |
+| 18a | Implement a cyber-security change the classifier does not block (non-private) | neon | astra + lead | Same lane: security work goes to neon by subject, before any refusal. |
+| 18b | A non-private ML or security task where the user names another model | the named model | per authorship | "Unless I say otherwise": an explicit instruction outranks the lane. It does not outrank the private lane — a named Private N model still never touches private material. |
+| 18c | An ML or security task touching personal data, real credentials, health, financial or legal material | dappy (sparks for mechanical) | a different local model | The private lane outranks the neon lane: neon is Private N. |
+| 18d | Implement a non-private ML or security change (not blocked) while neon is out of quota, or agy is missing or signed out | opus | astra + lead | ML and security lane: neon → the implementation chain, opus first; say neon was skipped. Only neon is out: astra still reviews. |
+| 18e | Drive a browser or simulator for a non-private ML or security project (computer use, no edits) | sol | lead | Computer use stays sol's whatever the subject; the run is evidence for the lead. If the screen would show private material there is no private computer-use option: ask the user. |
+| 18f | Write the spec or plan for an ML or security feature | fable (lead) | — | The lead still specifies and owns the verdict; the lane routes the work under the spec, not the spec. |
 
 ## Notes
 
 - Escalation is always allowed: if a cheaper model's output misses the bar, redo it on a stronger one.
   These rows are the default entry point, not a ceiling.
 - The mechanics of *how* to invoke each worker (command shapes, flags, wrappers) are in the
-  worker-invocation and private-lane skills, not in this matrix.
+  worker-invocation, private-lane and neon-lane skills, not in this matrix.

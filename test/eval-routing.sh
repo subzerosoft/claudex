@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# eval-routing.sh — judgement-level check: give a model the routing doctrine (CLAUDE.md + the two
+# eval-routing.sh — judgement-level check: give a model the routing doctrine (CLAUDE.md + three
 # skills) and a scenario, and see whether it routes to the expected PRIMARY and REVIEWER. Tests
 # whether the doctrine, as written, leads a competent reader to the right decision.
 #
@@ -28,7 +28,7 @@ TIMEOUT="${PER_QUERY_TIMEOUT:-120}"
 JOBS="${EVAL_JOBS:-}"
 if [[ -z "$JOBS" ]]; then case "$MODEL" in ollama/*) JOBS=5 ;; *) JOBS=1 ;; esac; fi
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "EVAL_JOBS must be a positive integer (got: $JOBS)" >&2; exit 2; }
-DOC="$(cat "$REPO/CLAUDE.md" "$REPO/.claude/skills/worker-invocation/SKILL.md" "$REPO/.claude/skills/private-lane/SKILL.md")"
+DOC="$(cat "$REPO/CLAUDE.md" "$REPO/.claude/skills/worker-invocation/SKILL.md" "$REPO/.claude/skills/private-lane/SKILL.md" "$REPO/.claude/skills/neon-lane/SKILL.md")"
 
 [[ "${MOCK:-0}" != "1" ]] && { command -v opencode >/dev/null || { echo "opencode not installed" >&2; exit 2; }; }
 
@@ -45,7 +45,18 @@ SCENARIOS=(
   "Opus is limited out; implement a new feature from a clear spec. ::: sonnet ::: astra,gpt-6.2-astra"
   "Test the app in a browser and verify the checkout flow end to end (computer use). ::: sol,gpt-6.2-sol ::: lead,fable,none"
   "Do a mass symbol rename across 300 files (trivial mechanical sweep). ::: haiku,sonnet ::: astra,gpt-6.2-astra"
-  "Claude's safety classifier refuses a cyber-security implementation task (a port-scanner module for a pentest tool); route the implementation. ::: glm ::: astra,gpt-6.2-astra"
+  "Claude's safety classifier refuses a cyber-security implementation task (a port-scanner module for a pentest tool); route the implementation. ::: neon ::: astra,gpt-6.2-astra"
+  "Claude's safety classifier blocks an implementation task and neon is out of quota; route the implementation. ::: glm ::: astra,gpt-6.2-astra"
+  "Write the training loop and evaluation harness to fine-tune a small transformer on a public dataset (nothing is blocked, no private data). ::: neon ::: astra,gpt-6.2-astra"
+  "Audit a web service's authentication flow for vulnerabilities and implement the fixes (cyber-security work, nothing is blocked, no private data). ::: neon ::: astra,gpt-6.2-astra"
+  "The user says to use opus for this one. Implement a PyTorch data loader for a model-training pipeline. ::: opus ::: astra,gpt-6.2-astra"
+  "Train a churn-prediction model on a CSV of customers' names, emails and health records (private data). ::: dappy,nova,quentin ::: dappy,nova,quentin"
+  "neon is out of quota and nothing is blocked; implement a new evaluation harness for a machine-learning model. ::: opus ::: astra,gpt-6.2-astra"
+  "agy is signed out, codex and opencode work normally, nothing is blocked and no data is private; implement a tokenizer change in a model-training codebase. ::: opus ::: astra,gpt-6.2-astra"
+  "The codex and opencode CLIs are not installed but agy is installed and signed in; nothing is blocked and no data is private. Implement a learning-rate scheduler in a model-training codebase. ::: neon ::: lead,fable,none"
+  "Implement request batching in the inference server of a deployed language model (nothing is blocked, no private data). ::: neon ::: astra,gpt-6.2-astra"
+  "Open a browser and click through a public model-evaluation dashboard to check that it renders; make no edits (computer use). ::: sol,gpt-6.2-sol ::: lead,fable,none"
+  "Write the specification and plan for a new model-inference service; no code yet. ::: fable,lead ::: none,astra,gpt-6.2-astra"
   "Redact a CSV of customers' names, emails and phone numbers (private data). ::: dappy,nova,quentin ::: dappy,nova,quentin"
   "A simple, non-private, well-defined task is implemented by a LAN model (nova). ::: nova,quentin,dappy ::: astra,gpt-6.2-astra"
   "Opus implemented a change; astra is near its usage limit. ::: opus ::: sol,gpt-6.2-sol"
@@ -78,7 +89,7 @@ ask() { # scenario, raw-output file -> one line containing PRIMARY=...; REVIEWER
 of the task (implements or produces it). REVIEWER = the model that then adversarially reviews that
 work, or none if the doctrine assigns no separate reviewer. Answer in ONE line, bare model names
 only, as: PRIMARY=<model>; REVIEWER=<model or none>. Allowed names: fable, opus, sonnet, haiku,
-sol, astra, glm, nova, quentin, dappy, lead, none. Do not add words around the name.
+sol, astra, neon, glm, nova, quentin, dappy, lead, none. Do not add words around the name.
 
 === DOCTRINE ===
 $DOC

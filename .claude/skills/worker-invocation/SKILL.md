@@ -1,6 +1,6 @@
 ---
 name: worker-invocation
-description: How to actually invoke worker models from the main loop, subagents and workflows — sol and astra via the Codex CLI, glm and the LAN models (nova/quentin/dappy) via opencode. Exact command shapes, the load-bearing `--auto` and `< /dev/null` flags on every opencode run, timeouts, the haiku wrapper pattern for workflows and the Agent tool, Multitask-N limits, and labels/isolation/budget. Load this before delegating to any worker; the routing decision (which model) lives in CLAUDE.md.
+description: How to actually invoke worker models from the main loop, subagents and workflows — sol and astra via the Codex CLI, glm and the LAN models (nova/quentin/dappy) via opencode, neon via the Antigravity CLI. Exact command shapes, the load-bearing `--auto` and `< /dev/null` flags on every opencode run, timeouts, the haiku wrapper pattern for workflows and the Agent tool, Multitask-N limits, and labels/isolation/budget. Load this before delegating to any worker; the routing decision (which model) lives in CLAUDE.md.
 ---
 
 # Invoking worker models
@@ -42,6 +42,10 @@ the command shapes and wrapper patterns for handing work to a worker and getting
   `http://localhost:11434/v1`, which relays `:cloud` models to ollama.com). opencode gives it a real
   tool loop (edits, commands). For a one-off raw completion, `ollama run glm-5.4:cloud "<prompt>"`
   also works but has no agentic loop (and is not on the permission allowlist, so it prompts).
+- **neon** (Google's `gemini-4-neon`) is only reachable through the Antigravity CLI:
+  `agy -p "<prompt>" --model gemini-4-neon-high --mode auto --settings '{"useG1Credits": false}' --output-format json --print-timeout 30m < /dev/null`.
+  The neon-lane skill has the full shape, how to read the JSON result, and what to do when `agy` is
+  signed out or out of quota. Not a selectable subagent model.
 - **nova, quentin, dappy** use the same opencode CLI with the model ids in the LAN table below:
   `opencode run --auto -m spark2/qwen3.8-27b "<prompt>" < /dev/null`. Providers, hosts and context
   limits live in `~/.config/opencode/opencode.jsonc`, where `share` is disabled so opencode never
@@ -98,7 +102,7 @@ glm is Multitask Y and can take several jobs at once.
 ## The haiku wrapper — codex and opencode inside workflows and subagents
 
 The Workflow/Agent `model` parameter only takes Claude models, so a CLI-only worker (sol,
-astra, glm, or a LAN model) is launched by a thin Claude wrapper:
+astra, neon, glm, or a LAN model) is launched by a thin Claude wrapper:
 
 - Spawn a wrapper agent with `model: 'haiku', effort: 'low'` — pure plumbing; the real work is the
   worker. The wrapper still has to shell-quote the worker's prompt and extract its output, and a
@@ -112,18 +116,21 @@ astra, glm, or a LAN model) is launched by a thin Claude wrapper:
     `codex review -c model="gpt-6.2-astra" -c review_model="gpt-6.2-astra" -c model_reasoning_effort="xhigh" -c service_tier="priority"`.
   - glm / LAN models: `opencode run --auto -m <model id> "<prompt>" < /dev/null` — the
     `< /dev/null` and `--auto` rules above apply verbatim.
+  - neon: the command from the neon-lane skill, with the mode that skill gives for the task
+    (`--mode plan` for an investigation that must not edit) and stdout and stderr captured to
+    separate files.
 - `effort`, `label` and `schema` are Workflow `agent()` options; the Agent tool has none of them
   (only `model` and `isolation`), so an Agent-tool wrapper is `model: 'haiku'` plus a prompt,
   inherits the session effort, and carries the worker marker in its `description` instead of a label.
 - Label workflow agents with the worker as prefix, e.g. `{label: 'astra:review-auth'}`,
-  `{label: 'sol:drive-checkout'}`, `{label: 'dappy:implement-export'}` — the workflow UI shows the
+  `{label: 'sol:drive-checkout'}`, `{label: 'neon:train-eval'}`, `{label: 'dappy:implement-export'}` — the workflow UI shows the
   wrapper's Claude model, so the label is the only sign of the real worker.
 - Parallel implementation agents must use `isolation: 'worktree'` so edits don't collide in the
   shared checkout. Local models are Multitask N: `parallel()` only across different hosts, never two
   agents onto the same alias.
 - CLI runs can exceed Bash's 10-minute timeout: pass an explicit timeout, or background-and-poll for
-  the report file. Workflow token budgets count only Claude tokens; codex and opencode work is free
-  and invisible to `budget.spent()`.
+  the report file. Workflow token budgets count only Claude tokens; codex, opencode and agy work
+  is invisible to `budget.spent()`, though each still draws on its own quota or billing.
 - In the private lane the wrapper is Anthropic-hosted like the lead, so it gets the abstract task and
   returns the sanitised report file — it never reads the private files, the raw diff, or the raw
   `opencode run` stdout. See the private-lane skill.

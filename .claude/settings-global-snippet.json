@@ -4,6 +4,7 @@
       "Bash(codex exec *)",
       "Bash(codex review *)",
       "Bash(opencode run *)",
+      "Bash(agy -p *)",
       "Read(//Users/rj/.codex/**)"
     ]
   }
